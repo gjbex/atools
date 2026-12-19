@@ -1,8 +1,7 @@
 # Installation
 
 ## Requirements
-`atools` requires at least Python 2.7.x, but only uses the standard
-library.
+`atools` requires Python 3.2 or later and uses only the standard library.
 
 Supported queue systems and schedulers:
 
@@ -20,19 +19,17 @@ run
 $ ./configure --prefix=<install-path>
 $ make install
 ```
-Note: atools will be configured to use the Python that is in your PATH
-when installing.  If you change your mind afterwards, edit
-`conf/atools_python.sh` to your liking.
+`./configure` records the path to the `python` executable found on your
+`PATH`. Check `python --version` before configuring. To change the
+interpreter afterwards, edit `conf/atools_python.sh`.
 
-Depending on the batch system you use, the `--with-batchsystem` configure
-option should be set appropriately, i.e.,
+Slurm is the default scheduler. Use `./configure --with-batchsystem=SYSTEM`
+to select a batch system. The supported values for `SYSTEM` are
 
 * `torque` for PBS torque,
 * `moab` for Adaptive Computing Moab,
 * `sge` for SUN Grid Engine,
 * `slurm` for Slurm workload manager.
-
-The default is `torque`
 
 One can also specify the default shell `atools` will assume for job scripts
 at installation time by using the `--with-shell` configure option.  It
