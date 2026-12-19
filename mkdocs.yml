@@ -14,6 +14,7 @@ nav:
 - FAQ: 'faq.md'
 - Installation: 'install.md'
 - Configuration file: 'config.md'
+- Design goals for contributors: 'design_goals.md'
 - Change log: 'changes.md'
 - Contact and support: 'contact.md'
 site_dir: html_docs/atools
