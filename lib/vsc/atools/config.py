@@ -1,6 +1,5 @@
 '''Module containing utilities to deal with configuration files'''
 
-import sys
 from configparser import ConfigParser, Error
 
 from vsc.atools.utils import ArrayToolsError
@@ -18,37 +17,40 @@ class ConfigFileError(ArrayToolsError):
         return 'config file error: {0}'.format(self._message)
 
 
-def get_default_shell(config_filename):
-    '''returns the default shell specified in the configuration file'''
+def _read_config(config_filename):
+    """Read a required configuration file, reporting missing files by name."""
     config_parser = ConfigParser()
     try:
-        config_parser.read(config_filename)
-        return config_parser['global'].get('shell', None)
-    except Error as error:
-        raise ConfigFileError(str(error))
+        with open(config_filename) as source:
+            config_parser.read_file(source)
+    except (OSError, Error) as error:
+        raise ConfigFileError(str(error)) from error
+    if 'global' not in config_parser:
+        raise ConfigFileError(f'{config_filename} has no [global] section')
+    return config_parser
+
+
+def get_default_shell(config_filename):
+    '''returns the default shell specified in the configuration file'''
+    return _read_config(config_filename)['global'].get('shell')
 
 
 def get_var_config(config_filename):
     '''returns a dictionary with the relevant shell variable names for
     for the selected batch system'''
-    config_parser = ConfigParser()
+    config_parser = _read_config(config_filename)
     try:
-        config_parser.read(config_filename)
-        batch_system = config_parser['global'].get('batch_system', None)
-        var_names = dict()
-        for key, value in config_parser.items(batch_system):
-            var_names[key] = value
-        return var_names
-    except Error as error:
-        raise ConfigFileError(str(error))
+        batch_system = config_parser['global']['batch_system']
+        return dict(config_parser.items(batch_system))
+    except (Error, KeyError) as error:
+        raise ConfigFileError(str(error)) from error
 
 
 def get_mode_config(config_filename, mode=None):
     '''Retrieve the empty and reduce script for the given mode, or for
     the default if none is given'''
-    config_parser = ConfigParser()
+    config_parser = _read_config(config_filename)
     try:
-        config_parser.read(config_filename)
         if not mode:
             mode = config_parser['global'].get('mode')
         empty_script = config_parser[mode].get('empty')

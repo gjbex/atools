@@ -1,5 +1,6 @@
 """Exercise the atools command interfaces without a scheduler or configure."""
 
+import csv
 import os
 from pathlib import Path
 import shlex
@@ -8,8 +9,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-
-from known_defects import known_defect
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -207,17 +206,19 @@ class TestCommands(CommandTestCase):
         self.assertEqual(source.read_text(), 'keep me\n')
 
 
-class TestKnownDefects(CommandTestCase):
-    # Remove each decorator when the corresponding defect is fixed.
-    @known_defect
+class TestCommandRegressions(CommandTestCase):
     def test_areduce_all_inputs_missing_reports_without_traceback(self):
+        output = self.work / 'combined'
+        output.write_text('prior result\n')
         result = self.invoke('areduce', '-t', '1-2', '--pattern', 'out-{t}',
                              '--out', 'combined')
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, '')
+        self.assertEqual(output.read_text(), 'prior result\n')
         self.assertIn('out-1', result.stderr)
         self.assertIn('out-2', result.stderr)
         self.assertNotIn('Traceback', result.stderr)
 
-    @known_defect
     def test_areduce_rm_orig_skips_missing_input_and_continues(self):
         first = self.work / 'out-1'
         third = self.work / 'out-3'
@@ -232,7 +233,6 @@ class TestKnownDefects(CommandTestCase):
         self.assertFalse(first.exists())
         self.assertFalse(third.exists())
 
-    @known_defect
     def test_aenv_rejects_zero_even_with_scheduler_id(self):
         self.env['SLURM_ARRAY_TASK_ID'] = '1'
         (self.work / 'params.csv').write_text('x,y\n1,2\n')
@@ -242,62 +242,96 @@ class TestKnownDefects(CommandTestCase):
         self.assertTrue(result.stderr)
         self.assertNotIn('Traceback', result.stderr)
 
-    @known_defect
+    def test_aenv_rejects_invalid_scheduler_row(self):
+        (self.work / 'params.csv').write_text('x,y\n1,2\n')
+        for value in ('0', '-1', 'invalid'):
+            with self.subTest(value=value):
+                self.env['SLURM_ARRAY_TASK_ID'] = value
+                result = self.invoke('aenv', '--data', 'params.csv')
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, '')
+                self.assertIn('task ID', result.stderr)
+
+    def test_aenv_invalid_header_emits_no_partial_assignments(self):
+        (self.work / 'good.csv').write_text('x,y\n1,2\n')
+        (self.work / 'bad.csv').write_text('bad name,z\n3,4\n')
+        result = self.invoke('aenv', '--id', '1', '--data',
+                             'good.csv', 'bad.csv')
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('bad name', result.stderr)
+
     def test_aenv_missing_config_names_file_without_traceback(self):
         (self.work / 'params.csv').write_text('x,y\n1,2\n')
         result = self.invoke('aenv', '--conf', 'missing.conf', '--id', '1',
                              '--data', 'params.csv')
+        self.assertEqual(result.returncode, 51)
         self.assertNotIn('Traceback', result.stderr)
         self.assertIn('missing.conf', result.stderr)
 
     def check_literal_value(self, shell):
-        value = 'job $SLURM_JOB_NAME'
-        (self.work / 'params.csv').write_text(f'label\n{value}\n')
+        value = """job $SLURM_JOB_NAME "two" 'three' \\path !yes `pwd`"""
+        with (self.work / 'params.csv').open('w', newline='') as stream:
+            csv.writer(stream).writerows([['label'], [value]])
         script = self.output('aenv', '--shell', shell, '--no_sniffer',
                              '--id', '1', '--data', 'params.csv')
+        command = [shutil.which(shell)]
+        if shell in ('csh', 'tcsh'):
+            command.append('-f')
         result = subprocess.run(
-            [shell], input=script + 'printf %s "$label"\n',
+            command, input=script + 'printenv label\n',
             cwd=self.work, env=self.env, capture_output=True, text=True,
             check=True, timeout=15,
         )
-        self.assertEqual(result.stdout, value)
+        self.assertEqual(result.stderr, '')
+        self.assertEqual(result.stdout, value + '\n')
 
-    @known_defect
     def test_aenv_preserves_literal_dollar_in_bash(self):
         self.check_literal_value('bash')
 
-    @known_defect
     def test_aenv_preserves_literal_dollar_in_sh(self):
         self.check_literal_value('sh')
 
-    def check_statistics(self, log, *options):
+    @unittest.skipUnless(shutil.which('csh'), 'csh unavailable')
+    def test_aenv_literal_csh(self):
+        self.check_literal_value('csh')
+
+    @unittest.skipUnless(shutil.which('tcsh'), 'tcsh unavailable')
+    def test_aenv_literal_tcsh(self):
+        self.check_literal_value('tcsh')
+
+    def check_empty_statistics(self, log, *options):
         (self.work / 'tasks.log').write_text(log)
-        result = self.invoke('aload', '--log', 'tasks.log', *options)
-        # Either report statistics or explain why they are unavailable.
-        self.assertNotIn('Traceback', result.stderr)
-        if result.returncode:
-            self.assertTrue(result.stderr.strip())
-        else:
-            self.assertTrue(result.stdout.strip())
+        output = self.output('aload', '--log', 'tasks.log', *options)
+        self.assertIn('No finished tasks', output)
 
-    @known_defect
     def test_aload_empty_log(self):
-        self.check_statistics('')
+        self.check_empty_statistics('')
 
-    @known_defect
     def test_aload_only_unfinished_tasks(self):
-        self.check_statistics('1 started by node at 2025-01-01 10:00:00\n')
+        self.check_empty_statistics(
+            '1 started by node at 2025-01-01 10:00:00\n'
+        )
 
-    @known_defect
     def test_aload_all_tasks_excluded_by_no_failed(self):
-        self.check_statistics(
+        self.check_empty_statistics(
             '1 started by node at 2025-01-01 10:00:00\n'
             '1 failed by node at 2025-01-01 10:00:05: 1\n',
             '--no_failed',
         )
 
-    @known_defect
     def test_aload_retry_without_database_traceback(self):
-        # Which attempts to count is a separate design decision.
         log = ROOT / 'test/data/test_multiple_execs.log'
-        self.check_statistics(log.read_text())
+        (self.work / 'prior.log').write_text(
+            '11 started by node at 2025-01-01 10:00:00\n'
+            '11 completed by node at 2025-01-01 10:00:05\n'
+        )
+        result = self.invoke('aload', '--log', 'prior.log', log,
+                             '--db', 'tasks.db')
+        self.assertEqual(result.returncode, 33)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('duplicate entry for task 2', result.stderr)
+        self.assertNotIn('Traceback', result.stderr)
+        output = self.output('aload', '--db', 'tasks.db', '--list_tasks',
+                             '--csv')
+        self.assertEqual(output, 'task ID,slave ID,time (s)\n11,node,5\n')

@@ -16,7 +16,8 @@ if __name__ == '__main__':
                                             'tasks to a single file')
     arg_parser.add_argument('-t', required=True,
                             help='array ID range to consider')
-    arg_parser.add_argument('--pattern', help='file name pattern')
+    arg_parser.add_argument('--pattern', required=True,
+                            help='file name pattern')
     arg_parser.add_argument('--mode', choices=['text', 'csv', 'body'],
                             help='predefined reduction mode to use')
     script_group = arg_parser.add_argument_group(title='reduction scripts')
@@ -31,7 +32,7 @@ if __name__ == '__main__':
                                    'reduce')
     arg_parser.add_argument('--out', required=True, help='output file name')
     arg_parser.add_argument('--rm_orig', action='store_true',
-                            help='remove original output files')
+                            help='remove each successfully reduced input')
     arg_parser.add_argument('--quiet', action='store_true',
                             help='do not warn on missing output files')
     arg_parser.add_argument('--conf', help='configuration file')
@@ -59,46 +60,32 @@ if __name__ == '__main__':
                                           'reduce', empty_script)
             reduce_filename = os.path.join(os.path.dirname(__file__), '..',
                                            'reduce', reduce_script)
-        array_ids = list(int_ranges2set(options.t))
-        if not array_ids:
-            sys.stderr.write('empty array ID set\n')
-            sys.exit(0)
-        array_ids.sort()
-        array_id_idx = 0
-        while True:
-            array_id = array_ids[array_id_idx]
+        initialized = False
+        for array_id in sorted(int_ranges2set(options.t)):
             args = {
                 't': array_id,
                 var_names['array_idx_var']: array_id,
             }
             filename = options.pattern.format(**args)
-            if os.path.exists(filename):
+            if not os.path.exists(filename):
+                if not options.quiet:
+                    print(f"### warning: '{filename}' does not exist",
+                          file=sys.stderr)
+                continue
+            if not initialized:
                 cmd = [empty_filename, options.out, filename]
                 if options.empty_args:
                     cmd.extend(shlex.split(options.empty_args))
                 subprocess.check_call(cmd)
-                break
-            elif not options.quiet:
-                msg = "### warming: '{0}' does not exist\n".format(filename)
-                sys.stderr.write(msg)
-            array_id_idx += 1
-        for idx in range(array_id_idx, len(array_ids)):
-            array_id = array_ids[idx]
-            args = {
-                't': array_id,
-                var_names['array_idx_var']: array_id,
-            }
-            filename = options.pattern.format(**args)
-            if os.path.exists(filename):
-                cmd = [reduce_filename, options.out, filename]
-                if options.reduce_args:
-                    cmd.extend(shlex.split(options.reduce_args))
-                subprocess.check_call(cmd)
-            elif not options.quiet:
-                msg = "### warming: '{0}' does not exist\n".format(filename)
-                sys.stderr.write(msg)
+                initialized = True
+            cmd = [reduce_filename, options.out, filename]
+            if options.reduce_args:
+                cmd.extend(shlex.split(options.reduce_args))
+            subprocess.check_call(cmd)
             if options.rm_orig:
                 os.remove(filename)
+        if not initialized:
+            sys.exit('### error: no input files found for reduction')
     except subprocess.CalledProcessError as error:
         msg = '### Subprocess error: {0}\n'.format(str(error))
         sys.stderr.write(msg)

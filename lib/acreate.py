@@ -45,9 +45,8 @@ if __name__ == '__main__':
         else:
             shell = get_default_shell(conf_filename)
         bin_path = os.path.join(os.path.dirname(__file__), '..', 'bin')
-        set_path = create_var_def('PATH',
-                                  '{0}:${{PATH}}'.format(bin_path),
-                                  shell)
+        # Quote the literal prefix separately from the job's PATH expansion.
+        set_path = create_var_def('PATH', bin_path + ':', shell) + '"${PATH}"'
         if options.tmpl:
             tmpl_filename = options.tmpl
         else:

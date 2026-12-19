@@ -84,6 +84,21 @@ def compute_items_todo(data_files, t_str, log_files, must_redo=False,
     return todo, completed, failed
 
 
+class DuplicateTaskError(ArrayToolsError):
+    """The statistics database supports only one attempt per task."""
+
+    errno = 33
+
+    def __init__(self, item_id, filename):
+        super().__init__()
+        self.item_id = item_id
+        self.filename = filename
+
+    def __str__(self):
+        return (f'{self.filename}: duplicate entry for task {self.item_id}. '
+                'Analyze each attempt in a separate database.')
+
+
 class LogAnalyzer(object):
     '''Class representing a log analyzer, creating a SQLite3 database
     for the actual analysis'''
@@ -118,11 +133,10 @@ class LogAnalyzer(object):
         self._conn.commit()
 
     def reset(self):
-        cursor = self._conn.cursor()
-        for table in ['work_items', 'results']:
-            cursor.execute('DROP TABLE ?', (table, ))
-        self._conn.commit()
-        self.init()
+        """Clear both tables atomically, retaining the existing schema."""
+        with self._conn:
+            self._conn.execute('DELETE FROM results')
+            self._conn.execute('DELETE FROM work_items')
 
     def parse(self, filename):
         cursor = self._conn.cursor()
@@ -133,17 +147,20 @@ class LogAnalyzer(object):
         work_items_sql = '''
             INSERT INTO work_items (item_id, slave_id, start_time)
                 VALUES (?, ?, strftime('%s', ?));'''
-        for event in log_parser.parse(filename):
-            timestamp = event.time_stamp.isoformat(sep=' ')
-            if event.type == 'completed' or event.type == 'failed':
-                cursor.execute(results_sql, (event.item_id,
-                                             event.exit_status,
-                                             timestamp))
-            else:
-                cursor.execute(work_items_sql, (event.item_id,
-                                                event.slave_id,
-                                                timestamp))
-        self._conn.commit()
+        # A conflicting attempt must not leave a partially imported log.
+        with self._conn:
+            for event in log_parser.parse(filename):
+                timestamp = event.time_stamp.isoformat(sep=' ')
+                if event.type == 'started':
+                    sql, value = work_items_sql, event.slave_id
+                else:
+                    sql, value = results_sql, event.exit_status
+                try:
+                    cursor.execute(sql, (event.item_id, value, timestamp))
+                except sqlite3.IntegrityError as error:
+                    raise DuplicateTaskError(
+                        event.item_id, filename
+                    ) from error
 
     def item_times(self, exclude_failed=False):
         '''returns a list of tuples with the item IDs, slave IDx, and the

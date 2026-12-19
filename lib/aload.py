@@ -4,7 +4,7 @@ from argparse import ArgumentParser
 import sys
 
 from vsc.atools.log_parser import InvalidLogEntryError
-from vsc.atools.work_analysis import LogAnalyzer
+from vsc.atools.work_analysis import DuplicateTaskError, LogAnalyzer
 
 
 def show_item_times(analyzer, no_failed, csv_format=False):
@@ -34,6 +34,9 @@ def show_slave_times(analyzer, no_failed, csv_format=False):
 
 def show_item_stats(analyzer, no_failed):
     results = analyzer.item_stats(no_failed)
+    if results[0] == 0:
+        print('No finished tasks match the selection.')
+        return
     fmt_str = (
         '\tnr. tasks:     {0:d}\n'
         '\tavg. time (s): {1:.2f}\n'
@@ -62,9 +65,9 @@ def show_slave_stats(analyzer, no_failed):
         print(fmt_str.format(*result[1:]))
 
 if __name__ == '__main__':
-    arg_parser = ArgumentParser(description='Compute the array ID range')
-    arg_parser.add_argument('--log', nargs='*',
-                            help='log file to compute completed items from')
+    arg_parser = ArgumentParser(description='Report job array task timings')
+    arg_parser.add_argument('--log', nargs='*', default=[],
+                            help='log files with one attempt per task ID')
     arg_parser.add_argument('--no_failed', action='store_true',
                             help='exclude failed tasks from analysis')
     arg_parser.add_argument('--csv', action='store_true',
@@ -92,7 +95,7 @@ if __name__ == '__main__':
         msg = '### IOError: {0}'.format(str(error))
         sys.stderr.write(msg)
         sys.exit(error.errno)
-    except InvalidLogEntryError as error:
+    except (InvalidLogEntryError, DuplicateTaskError) as error:
         msg = '### error: {0}'.format(str(error))
         sys.stderr.write(msg)
         sys.exit(error.errno)

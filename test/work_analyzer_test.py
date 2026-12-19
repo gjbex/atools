@@ -3,8 +3,6 @@
 import unittest
 import warnings
 
-from known_defects import known_defect
-
 
 class TestWorkAnalysis(unittest.TestCase):
     '''Test stuff implemented in vsc.atools.work_analysis'''
@@ -67,7 +65,6 @@ class TestWorkAnalysis(unittest.TestCase):
         self.assertEqual(expected_failed, failed)
         self.assertEqual(expected_completed, completed)
 
-    @known_defect
     def test_reset_clears_tasks_and_allows_reloading(self):
         from vsc.atools.work_analysis import LogAnalyzer
 

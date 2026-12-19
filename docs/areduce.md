@@ -93,10 +93,13 @@ lines of the text file.
 
 `areduce` will print a warning message for missing output files, which may
 happen if one or more tasks failed, or some tasks were not completed. 
-These messages can be repressed using the `--quiet` flag.
+Use `--quiet` to suppress individual warnings. If all inputs are missing,
+`areduce` reports an error, exits with status 1 and leaves the output
+untouched.
 
-In addition, `areduce` can remove the original output files if you add the
-`--rm_orig` flag, use this at your own peril!
+With `--rm_orig`, `areduce` removes each input immediately after the reducer
+succeeds for that file. Missing inputs are skipped. If the reducer fails,
+the failed input is retained, but earlier removals cannot be undone.
 
 You can use your own configuration file rather than `atools` by supplying
 it using the `--conf <conf-file>` option.

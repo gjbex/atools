@@ -5,7 +5,8 @@ import csv
 import os
 import sys
 
-from vsc.shell import create_var_defs, get_shells, UnknownShellError
+from vsc.shell import (InvalidVariableError, UnknownShellError,
+                       create_var_defs, get_shells)
 from vsc.atools.config import (get_var_config, get_default_shell,
                                ConfigFileError)
 from vsc.atools.utils import EnvVarError, EndOfFileError, SnifferError
@@ -20,7 +21,7 @@ if __name__ == '__main__':
     arg_parser.add_argument('--data', required=True, nargs='+',
                             help='CSV files to use')
     arg_parser.add_argument('--id', type=int,
-                            help='line to use from CSV file')
+                            help='one-based data row to use from CSV file')
     arg_parser.add_argument('--shell', choices=get_shells(),
                             help='shell to generate defintions for')
     arg_parser.add_argument('--sniff', type=int, default=1024,
@@ -40,13 +41,18 @@ if __name__ == '__main__':
         else:
             shell = get_default_shell(conf_filename)
         var_names = get_var_config(conf_filename)
-        if options.id:
+        if options.id is not None:
             work_item_id = options.id
         else:
             try:
                 work_item_id = int(os.environ[var_names['array_idx_var']])
             except KeyError as error:
                 raise EnvVarError(error.args[0])
+            except ValueError:
+                arg_parser.error('scheduler task ID must be an integer')
+        if work_item_id < 1:
+            arg_parser.error('CSV task ID must be at least 1')
+        assignments = []
         for filename in options.data:
             with open(filename, 'r') as csv_file:
                 if options.no_sniffer:
@@ -71,10 +77,13 @@ if __name__ == '__main__':
                 for row in csv_reader:
                     row_nr += 1
                     if row_nr == work_item_id:
-                        print(create_var_defs(row, shell))
+                        assignments.append(create_var_defs(row, shell))
                         break
                 else:
                     raise EndOfFileError(work_item_id, row_nr)
+        print('\n'.join(assignments))
+    except InvalidVariableError as error:
+        arg_parser.error(str(error))
     except IOError as error:
         msg = '### IOError: {0}'.format(str(error))
         sys.stderr.write(msg)

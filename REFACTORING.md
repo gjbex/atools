@@ -1,8 +1,8 @@
 # Refactoring atools for Python 3.9
 
 The aim is to make the six commands easier to test and maintain while
-keeping existing job scripts working. Start with **1. Protect the command
-interfaces**. Each numbered section describes a proposed pull request.
+keeping existing job scripts working. The next step is **3. Make task
+range formatting scale**. Each numbered section describes a pull request.
 Split a section into smaller changes when the fixes can be reviewed and
 reverted independently. Tick each item as it lands and link the relevant
 pull request beside it.
@@ -40,13 +40,13 @@ release. Use the corresponding interpreter for `python3` in each run.
 
 ## 1. Protect the command interfaces
 
-- [ ] Add subprocess tests for `acreate`, `aenv`, `alog`, `arange`, `aload`
+- [x] Add subprocess tests for `acreate`, `aenv`, `alog`, `arange`, `aload`
       and `areduce`. Use temporary files and simulated scheduler variables.
       Check exit status, standard output, standard error and generated files.
-- [ ] Exercise an end-to-end job with successful, failed and interrupted
+- [x] Exercise an end-to-end job with successful, failed and interrupted
       tasks. Verify the exact IDs returned with and without `--redo` when
       supplying logs from multiple submissions.
-- [ ] Cover explicit task ranges without CSV input, single-column CSV files,
+- [x] Cover explicit task ranges without CSV input, single-column CSV files,
       multiple data files and absent or malformed configuration.
 
 **Done when** contributors can run these tests without access to a cluster.
@@ -69,23 +69,23 @@ decorator from each test when its fix lands.
 Treat these as independent fixes. Agree on the expected outcome for each
 case before changing user-visible behaviour.
 
-- [ ] [areduce](lib/areduce.py) runs past the end of the ID list when all
-      inputs are missing. Handle that case explicitly. With `--rm_orig`,
+- [x] [areduce](lib/areduce.py) reports an error when all inputs are
+      missing and leaves the output untouched. With `--rm_orig`,
       remove only files successfully reduced. Test missing inputs and a
       failing reducer using disposable files.
-- [ ] [aenv](lib/aenv.py) treats `--id 0` as an omitted option. Distinguish
-      an absent ID from an invalid one and validate one-based CSV row
+- [x] [aenv](lib/aenv.py) distinguishes an absent ID from an invalid
+      one and validates one-based CSV row
       numbers even when a scheduler ID is available.
-- [ ] Report a missing configuration file by name without a traceback.
-- [ ] [Shell assignments](lib/vsc/shell.py) can change literal CSV values.
+- [x] Report a missing configuration file by name without a traceback.
+- [x] Preserve literal CSV values in [shell assignments](lib/vsc/shell.py).
       Validate variable names and test round trips for spaces, quotes,
       dollar signs and backslashes in each supported shell. Preserve the
       intentional `PATH` expansion in [acreate](lib/acreate.py).
-- [ ] [aload](lib/aload.py) tries to format missing statistics as numbers
-      when no task has finished. Cover empty logs, unfinished jobs and
+- [x] [aload](lib/aload.py) reports when no timing statistics are
+      available. Cover empty logs, unfinished jobs and
       `--no_failed` excluding all results.
-- [ ] [LogAnalyzer.reset()](lib/vsc/atools/work_analysis.py) uses SQL
-      parameters for table names. Use fixed statements for the known
+- [x] [LogAnalyzer.reset()](lib/vsc/atools/work_analysis.py) clears
+      both tables in a transaction. Use fixed statements for the known
       tables and verify that the database can be reused after a reset.
 
 **Done when** each regression test fails on the original code and passes
@@ -174,6 +174,6 @@ runtime dependencies.
 
 | Topic | Decision and evidence needed |
 | --- | --- |
-| Repeated task attempts | [The retry fixture](test/data/test_multiple_execs.log) triggers a duplicate primary key in `aload`. Decide whether statistics count all, successful or latest attempts. Consider retaining all attempts with filters. Specify how to pair events across submissions and handle existing `--db` files before changing the schema. |
+| Repeated task attempts | `aload` now rejects [duplicate attempts](test/data/test_multiple_execs.log) with a diagnostic and rolls back that file. Decide whether statistics should count all, successful or latest attempts. Specify how to pair events across submissions and handle existing `--db` files before changing the schema. |
 | Indexed CSV access | Measure aggregate reads when every task scans from the start. Compare indexing costs with the savings on shared storage. Define how to detect stale indexes and preserve CSV record boundaries. |
 | Compact task ranges | After step 3, measure peak memory for large arrays. Consider interval-based operations only if materializing sets remains a bottleneck. Verify intersections, gaps and retry selections against the existing set operations. |

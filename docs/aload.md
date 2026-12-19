@@ -21,6 +21,8 @@ $ aload  --log jobscript.slurm.log10493
 It is not always useful to include failed items in the statistics since
 their execution time may seriously skew the results.  They can be excluded
 by adding the `--no_failed` flag to the call to `aload`.
+If no finished tasks remain, the summary reports this and omits the
+undefined timing statistics.
 
 Sometimes it can be useful to compute more detailed statistics or plot
 distributions of, e.g., the task execution time.  It is beyond the scope
@@ -40,6 +42,12 @@ Internally, `aload` uses an in-memory SQLite3 database for storing and
 analyzing the information.  This database can be made persistent by adding
 the `--db <db-name>` option.  You can easily analyze the data using SQL
 queries on the tables directly.
+
+Each task ID can have only one start and one end in a database. If a
+log repeats either event, `aload` reports the task ID, rolls back the
+import of that file and exits with status 33. Earlier imports remain
+intact. Analyse separate attempts in separate databases. You can still
+give [`arange`](arange.md) all the logs when resuming an array.
 
 Lastly, you can provide your own configuration file using the
 `--conf <config-file>` option.

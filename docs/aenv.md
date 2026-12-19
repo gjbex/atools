@@ -40,13 +40,22 @@ values for `alpha` and `beta` specific for the task.
 #!/usr/bin/env -S bash -l
 ...
 source <(aenv --data data.csv)
-Rscript bootstrap.R $alpha $beta
+Rscript bootstrap.R "$alpha" "$beta"
 ...
 ```
 
 `aenv` will use the value of the task identifier to read the corresponding
 row in the `data.csv` CSV file, and export the variables `alpha` and `beta`
-with those values.
+with those values. Data rows are numbered from 1, excluding the header.
+Both `--id` and the scheduler's task ID must be positive when used to
+select a row.
+
+Use shell variable names for column headers. Start with an ASCII letter
+or underscore and use only ASCII letters, digits and underscores thereafter.
+`aenv` quotes values for the selected shell so that a value such as
+`$HOME` remains literal. Quote the variables when passing them to a program
+to preserve spaces. If an input file fails validation, `aenv` emits no
+assignments, including those from earlier files in the same invocation.
 
 `aenv` has a number of options that can be useful in some situations.
 
