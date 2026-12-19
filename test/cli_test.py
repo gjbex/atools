@@ -9,11 +9,13 @@ import sys
 import tempfile
 import unittest
 
+from known_defects import known_defect
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-class TestCommands(unittest.TestCase):
+class CommandTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # Give the wrappers their own configuration, independent of any
@@ -61,6 +63,8 @@ class TestCommands(unittest.TestCase):
         self.assertEqual(result.stderr, '')
         return result.stdout
 
+
+class TestCommands(CommandTestCase):
     def test_job_and_retry(self):
         """Task 1 stops early, task 2 fails once and task 3 succeeds."""
         (self.work / 'params.csv').write_text(
@@ -191,3 +195,109 @@ class TestCommands(unittest.TestCase):
         self.assertEqual(combined, 'first\nthird\n')
         self.assertEqual((self.work / 'out-1').read_text(), 'first\n')
         self.assertEqual((self.work / 'out-3').read_text(), 'third\n')
+
+    def test_failed_reducer_keeps_input(self):
+        source = self.work / 'out-1'
+        source.write_text('keep me\n')
+        result = self.invoke('areduce', '-t', '1', '--pattern', 'out-{t}',
+                             '--out', 'combined', '--rm_orig',
+                             '--empty', 'true', '--reduce', 'false')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Subprocess error', result.stderr)
+        self.assertEqual(source.read_text(), 'keep me\n')
+
+
+class TestKnownDefects(CommandTestCase):
+    # Remove each decorator when the corresponding defect is fixed.
+    @known_defect
+    def test_areduce_all_inputs_missing_reports_without_traceback(self):
+        result = self.invoke('areduce', '-t', '1-2', '--pattern', 'out-{t}',
+                             '--out', 'combined')
+        self.assertIn('out-1', result.stderr)
+        self.assertIn('out-2', result.stderr)
+        self.assertNotIn('Traceback', result.stderr)
+
+    @known_defect
+    def test_areduce_rm_orig_skips_missing_input_and_continues(self):
+        first = self.work / 'out-1'
+        third = self.work / 'out-3'
+        first.write_text('first\n')
+        third.write_text('third\n')
+        result = self.invoke('areduce', '-t', '1-3', '--pattern', 'out-{t}',
+                             '--out', 'combined', '--rm_orig')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('out-2', result.stderr)
+        combined = (self.work / 'combined').read_text()
+        self.assertEqual(combined, 'first\nthird\n')
+        self.assertFalse(first.exists())
+        self.assertFalse(third.exists())
+
+    @known_defect
+    def test_aenv_rejects_zero_even_with_scheduler_id(self):
+        self.env['SLURM_ARRAY_TASK_ID'] = '1'
+        (self.work / 'params.csv').write_text('x,y\n1,2\n')
+        result = self.invoke('aenv', '--id', '0', '--data', 'params.csv')
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(result.stdout, '')
+        self.assertTrue(result.stderr)
+        self.assertNotIn('Traceback', result.stderr)
+
+    @known_defect
+    def test_aenv_missing_config_names_file_without_traceback(self):
+        (self.work / 'params.csv').write_text('x,y\n1,2\n')
+        result = self.invoke('aenv', '--conf', 'missing.conf', '--id', '1',
+                             '--data', 'params.csv')
+        self.assertNotIn('Traceback', result.stderr)
+        self.assertIn('missing.conf', result.stderr)
+
+    def check_literal_value(self, shell):
+        value = 'job $SLURM_JOB_NAME'
+        (self.work / 'params.csv').write_text(f'label\n{value}\n')
+        script = self.output('aenv', '--shell', shell, '--no_sniffer',
+                             '--id', '1', '--data', 'params.csv')
+        result = subprocess.run(
+            [shell], input=script + 'printf %s "$label"\n',
+            cwd=self.work, env=self.env, capture_output=True, text=True,
+            check=True, timeout=15,
+        )
+        self.assertEqual(result.stdout, value)
+
+    @known_defect
+    def test_aenv_preserves_literal_dollar_in_bash(self):
+        self.check_literal_value('bash')
+
+    @known_defect
+    def test_aenv_preserves_literal_dollar_in_sh(self):
+        self.check_literal_value('sh')
+
+    def check_statistics(self, log, *options):
+        (self.work / 'tasks.log').write_text(log)
+        result = self.invoke('aload', '--log', 'tasks.log', *options)
+        # Either report statistics or explain why they are unavailable.
+        self.assertNotIn('Traceback', result.stderr)
+        if result.returncode:
+            self.assertTrue(result.stderr.strip())
+        else:
+            self.assertTrue(result.stdout.strip())
+
+    @known_defect
+    def test_aload_empty_log(self):
+        self.check_statistics('')
+
+    @known_defect
+    def test_aload_only_unfinished_tasks(self):
+        self.check_statistics('1 started by node at 2025-01-01 10:00:00\n')
+
+    @known_defect
+    def test_aload_all_tasks_excluded_by_no_failed(self):
+        self.check_statistics(
+            '1 started by node at 2025-01-01 10:00:00\n'
+            '1 failed by node at 2025-01-01 10:00:05: 1\n',
+            '--no_failed',
+        )
+
+    @known_defect
+    def test_aload_retry_without_database_traceback(self):
+        # Which attempts to count is a separate design decision.
+        log = ROOT / 'test/data/test_multiple_execs.log'
+        self.check_statistics(log.read_text())

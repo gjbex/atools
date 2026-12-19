@@ -12,4 +12,4 @@ source ${DIR}/../conf/atools_python.sh
 export PYTHONPATH="${DIR}/../lib:${PYTHONPATH}"
 
 cd  "${DIR}"
-${PYTHON} -m unittest discover -p '*_test.py'
+"${PYTHON}" -m unittest discover -v -p '*_test.py'

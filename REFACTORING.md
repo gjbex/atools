@@ -34,7 +34,7 @@ release. Use the corresponding interpreter for `python3` in each run.
 (
     cd test || exit 1
     PYTHONPATH=../lib python3 -W error::DeprecationWarning \
-        -m unittest discover -p '*_test.py'
+        -m unittest discover -v -p '*_test.py'
 )
 ```
 
@@ -50,8 +50,19 @@ release. Use the corresponding interpreter for `python3` in each run.
       multiple data files and absent or malformed configuration.
 
 **Done when** contributors can run these tests without access to a cluster.
-Keep this first change green. Add a failing regression test for each defect
-alongside its fix in the next step.
+Tests marked with `@known_defect` report expected failures. An unexpected
+success fails the suite. To see the full failures, run from the project root
+
+```bash
+(
+    cd test || exit 1
+    ATOOLS_STRICT_TESTS=1 PYTHONPATH=../lib python3 -m unittest discover \
+        -v -p '*_test.py'
+)
+```
+
+In strict mode, check that each failure has the expected cause. Remove the
+decorator from each test when its fix lands.
 
 ## 2. Fix observable failures
 
@@ -65,6 +76,7 @@ case before changing user-visible behaviour.
 - [ ] [aenv](lib/aenv.py) treats `--id 0` as an omitted option. Distinguish
       an absent ID from an invalid one and validate one-based CSV row
       numbers even when a scheduler ID is available.
+- [ ] Report a missing configuration file by name without a traceback.
 - [ ] [Shell assignments](lib/vsc/shell.py) can change literal CSV values.
       Validate variable names and test round trips for spaces, quotes,
       dollar signs and backslashes in each supported shell. Preserve the
