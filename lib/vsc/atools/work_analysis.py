@@ -134,14 +134,15 @@ class LogAnalyzer(object):
             INSERT INTO work_items (item_id, slave_id, start_time)
                 VALUES (?, ?, strftime('%s', ?));'''
         for event in log_parser.parse(filename):
+            timestamp = event.time_stamp.isoformat(sep=' ')
             if event.type == 'completed' or event.type == 'failed':
                 cursor.execute(results_sql, (event.item_id,
                                              event.exit_status,
-                                             event.time_stamp))
+                                             timestamp))
             else:
                 cursor.execute(work_items_sql, (event.item_id,
                                                 event.slave_id,
-                                                event.time_stamp))
+                                                timestamp))
         self._conn.commit()
 
     def item_times(self, exclude_failed=False):

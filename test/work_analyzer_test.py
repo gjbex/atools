@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 import unittest
+import warnings
 
 
 class TestWorkAnalysis(unittest.TestCase):
@@ -65,17 +66,21 @@ class TestWorkAnalysis(unittest.TestCase):
         self.assertEqual(expected_completed, completed)
 
     def test_analysis(self):
-        expeted_nr_items = 8
-        expeted_nr_slaves = 1
+        expected_nr_items = 8
         expected_slave = 'r1i1n3'
         from vsc.atools.work_analysis import LogAnalyzer
         log_file = 'data/test.log'
         analyzer = LogAnalyzer()
-        analyzer.parse(log_file)
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', DeprecationWarning)
+            analyzer.parse(log_file)
         item_times = analyzer.item_times()
-        self.assertEqual(expeted_nr_items, len(item_times))
+        self.assertEqual(expected_nr_items, len(item_times))
+        self.assertIn((1, expected_slave, 1), item_times)  # Failed
+        self.assertIn((6, expected_slave, 1), item_times)  # Completed
+        self.assertIn((7, expected_slave, 0), item_times)  # Same second
         slave_times = analyzer.slave_times()
-        self.assertEqual(expeted_nr_items, len(slave_times))
+        self.assertEqual(expected_nr_items, len(slave_times))
         self.assertEqual(expected_slave, slave_times[0][0])
                  
 
