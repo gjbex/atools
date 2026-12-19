@@ -69,6 +69,11 @@ In no particular order...
 
 ## Contributors
 
+Before proposing a change or reviewing a pull request, please read the
+[design goals for contributors](docs/design_goals.md).
+See the [contributing guide](CONTRIBUTING.md) for reporting issues,
+running tests and submitting pull requests.
+
 * [Geert Jan Bex](mailto:geertjan.bex@uhasselt.be), Hasselt University/University
     of Leuven
 * Stefan Becuwe, Antwerp University
