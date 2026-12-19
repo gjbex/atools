@@ -1,0 +1,193 @@
+"""Exercise the atools command interfaces without a scheduler or configure."""
+
+import os
+from pathlib import Path
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class TestCommands(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Give the wrappers their own configuration, independent of any
+        # local installation. Use the same interpreter as the test runner.
+        install = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(install.cleanup)
+        prefix = Path(install.name)
+        for directory in ('bin', 'lib', 'reduce', 'tmpls'):
+            shutil.copytree(ROOT / directory, prefix / directory,
+                            ignore=shutil.ignore_patterns('__pycache__'))
+        cls.bin_dir = prefix / 'bin'
+        conf = prefix / 'conf'
+        conf.mkdir()
+        (conf / 'atools_python.sh').write_text(
+            f'export PYTHON={shlex.quote(sys.executable)}\n'
+        )
+        template = (ROOT / 'conf/atools.conf.m4').read_text()
+        (conf / 'atools.conf').write_text(
+            template.replace('BATCH_SYSTEM', 'slurm')
+            .replace('MODE', 'text').replace('SHELL', 'bash')
+        )
+
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.work = Path(work.name)
+        # Do not inherit a real job's scheduler variables or PYTHONPATH.
+        self.env = {
+            'PATH': os.defpath,
+            'PYTHONWARNINGS': 'error::DeprecationWarning',
+            'SLURM_ARRAY_JOB_ID': '100',
+            'SLURM_JOB_NAME': 'sample',
+            'SLURM_SUBMIT_DIR': str(self.work),
+        }
+
+    def invoke(self, command, *args):
+        return subprocess.run(
+            [self.bin_dir / command, *args], cwd=self.work, env=self.env,
+            text=True, capture_output=True, timeout=15,
+        )
+
+    def output(self, command, *args):
+        result = self.invoke(command, *args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, '')
+        return result.stdout
+
+    def test_job_and_retry(self):
+        """Task 1 stops early, task 2 fails once and task 3 succeeds."""
+        (self.work / 'params.csv').write_text(
+            'name,x\none,1\ntwo,2\nthree,3\n'
+        )
+        (self.work / 'job.sh').write_text(
+            '#!/bin/bash\n'
+            'echo "$name $x"\n'
+            'if [ "$x" = 1 ]; then exit 9; fi\n'
+            'test "$x:$SLURM_ARRAY_JOB_ID" != "2:100"\n'
+        )
+        script = self.output('acreate', 'job.sh', '--data', 'params.csv')
+        self.assertTrue(script.startswith('#!/bin/bash\n'))
+        (self.work / 'array.sh').write_text(script)
+
+        def run_task(task_id, expected_output, status=0):
+            self.env['SLURM_ARRAY_TASK_ID'] = str(task_id)
+            result = subprocess.run(
+                ['bash', 'array.sh'], cwd=self.work, env=self.env,
+                text=True, capture_output=True, timeout=15,
+            )
+            self.assertEqual(result.returncode, status, result.stderr)
+            self.assertEqual(result.stderr, '')
+            self.assertEqual(result.stdout, expected_output)
+
+        run_task(1, 'one 1\n', status=9)
+        # The generated script passes the payload's exit status to alog.
+        run_task(2, 'two 2\n')
+        run_task(3, 'three 3\n')
+        entries = (self.work / 'sample.log100').read_text().splitlines()
+        self.assertEqual([line.split(' by ')[0] for line in entries], [
+            '1 started', '2 started', '2 failed', '3 started', '3 completed',
+        ])
+        self.assertTrue(entries[2].endswith(': 1'))
+
+        args = ['-t', '1-3', '--log', 'sample.log100']
+        self.assertEqual(self.output('arange', *args), '1\n')
+        self.assertEqual(self.output('arange', *args, '--redo'), '1-2\n')
+
+        self.env['SLURM_ARRAY_JOB_ID'] = '101'
+        run_task(2, 'two 2\n')
+        args.append('sample.log101')
+        self.assertEqual(self.output('arange', *args), '1\n')
+        self.assertEqual(self.output('arange', *args, '--redo'), '1\n')
+
+    def test_log_task_without_csv(self):
+        self.env['SLURM_ARRAY_TASK_ID'] = '7'
+        self.assertEqual(self.output('alog', '--state', 'start'), '')
+        self.assertEqual(self.output('alog', '--state', 'end', '--exit', '4'),
+                         '')
+        entries = (self.work / 'sample.log100').read_text().splitlines()
+        self.assertEqual(len(entries), 2)
+        self.assertTrue(entries[0].startswith('7 started by '))
+        self.assertTrue(entries[1].startswith('7 failed by '))
+        self.assertTrue(entries[1].endswith(': 4'))
+
+    def test_explicit_ranges_without_csv(self):
+        self.assertEqual(self.output('arange', '-t', '7,2-4,3,6'), '2-4,6-7\n')
+        result = self.invoke('arange', '-t', '5-1')
+        self.assertEqual(result.returncode, 41)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('5-1', result.stderr)
+
+    def test_single_column(self):
+        (self.work / 'files.csv').write_text('file\na.txt\nb.txt\n')
+        args = ['--no_sniffer', '--data', 'files.csv']
+        self.assertEqual(self.output('arange', *args), '1-2\n')
+        self.assertEqual(self.output('aenv', *args, '--id', '2'),
+                         'export file="b.txt"\n')
+
+    def test_multiple_inputs_use_shortest_file(self):
+        (self.work / 'a.csv').write_text('a,b\n1,2\n3,4\n5,6\n')
+        (self.work / 'b.csv').write_text('c,d\n7,8\n9,0\n')
+        args = ['--data', 'a.csv', 'b.csv']
+        self.assertEqual(self.output('arange', *args), '1-2\n')
+        self.assertEqual(self.output('arange', '--data', 'b.csv', 'a.csv'),
+                         '1-2\n')
+        self.assertEqual(self.output('aenv', *args, '--id', '2'),
+                         'export a="3"\nexport b="4"\n'
+                         'export c="9"\nexport d="0"\n')
+
+    def test_scheduler_override(self):
+        self.env.update(SLURM_ARRAY_TASK_ID='1', PBS_ARRAYID='2')
+        (self.work / 'params.csv').write_text('x,y\n1,2\n3,4\n')
+        config = ROOT / 'test/data/atools_torque.conf'
+        stdout = self.output('aenv', '--conf', config, '--shell', 'bash',
+                             '--data', 'params.csv')
+        self.assertEqual(stdout, 'export x="3"\nexport y="4"\n')
+
+    def test_missing_configuration(self):
+        (self.work / 'params.csv').write_text('x,y\n1,2\n')
+        result = self.invoke('aenv', '--conf', 'missing.conf', '--id', '1',
+                             '--data', 'params.csv')
+        # Do not make the current uncaught KeyError part of the interface.
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, '')
+        self.assertTrue(result.stderr)
+
+    def test_malformed_configuration(self):
+        (self.work / 'bad.conf').write_text('no section header\n')
+        result = self.invoke('alog', '--state', 'start', '--conf', 'bad.conf')
+        self.assertEqual(result.returncode, 51)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('config file error', result.stderr)
+        self.assertFalse((self.work / 'sample.log100').exists())
+
+    def test_task_times(self):
+        (self.work / 'tasks.log').write_text(
+            '1 started by node1 at 2025-01-01 23:59:59\n'
+            '2 started by node2 at 2025-01-02 00:00:00\n'
+            '1 completed by node1 at 2025-01-02 00:00:02\n'
+            '2 failed by node2 at 2025-01-02 00:00:05: 1\n'
+        )
+        args = ['--log', 'tasks.log', '--list_tasks', '--csv']
+        header = 'task ID,slave ID,time (s)\n'
+        self.assertEqual(self.output('aload', *args),
+                         header + '1,node1,3\n2,node2,5\n')
+        self.assertEqual(self.output('aload', *args, '--no_failed'),
+                         header + '1,node1,3\n')
+
+    def test_reduce_in_task_order(self):
+        (self.work / 'out-1').write_text('first\n')
+        (self.work / 'out-3').write_text('third\n')
+        stdout = self.output('areduce', '-t', '3,1', '--pattern', 'out-{t}',
+                             '--out', 'combined')
+        self.assertEqual(stdout, '')
+        combined = (self.work / 'combined').read_text()
+        self.assertEqual(combined, 'first\nthird\n')
+        self.assertEqual((self.work / 'out-1').read_text(), 'first\n')
+        self.assertEqual((self.work / 'out-3').read_text(), 'third\n')
