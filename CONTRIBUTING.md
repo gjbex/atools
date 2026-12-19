@@ -4,6 +4,9 @@ Bug reports, examples, documentation fixes and code changes are welcome.
 The [design goals](docs/design_goals.md) explain what users should be able
 to rely on when combining tools or resuming an array.
 
+The [coding standards and development guidelines](AGENTS.md) apply to
+both human contributors and AI coding agents.
+
 ## Report a problem or propose a feature
 
 Search the [GitHub issues](https://github.com/gjbex/atools/issues) for
