@@ -59,9 +59,16 @@ above, even if the user changes the group size when resuming.
 
 ## Keep deployment simple across clusters
 
-The Python tools use the standard library. A new runtime dependency
-affects every compute node where a task can start. Explain what it buys
-and how sites would make it available before introducing one.
+`atools` should run with the system Python on both login and compute
+nodes. Users should be able to load modules or activate a virtual
+environment for their application without having to do either for
+`atools`. Keep the Python tools within the standard library so that
+users can choose their application's dependencies independently.
+
+Base the [minimum Python version](install.md#requirements) on the system
+images at the sites we support. Before raising it, check what is available
+on both types of node. A newer interpreter used to build the documentation
+does not change the runtime requirement.
 
 Keep scheduler conventions such as environment variable names in the
 [configuration](config.md). When a feature depends on a scheduler

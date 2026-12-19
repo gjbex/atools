@@ -45,8 +45,9 @@ cost by a large factor compared to using the
 
 ## Requirements
 
-`atools` requires at least Python 3.2, but only uses the standard
-library.
+`atools` requires Python 3.9 or later and uses only the standard library.
+With a suitable system Python on login and compute nodes, users need no
+additional Python module or virtual environment.
 
 Currently, PBS torque, Adaptive Computing Moab, SUN Grid Engine and
 Slurm workload manager are supported.  Slurm is the default, but

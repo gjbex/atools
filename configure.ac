@@ -68,9 +68,23 @@ AS_CASE([$with_shell],
     [AC_MSG_ERROR([default shell should be one of bash, sh, tcsh, csh])]
 )
 
-# create atools_python.sh file
-python_path=$(which python)
-AC_MSG_NOTICE([Setting Python to $python_path...])
+# Resolve the interpreter once so job scripts can change PATH freely.
+AC_ARG_VAR([PYTHON], [Python 3.9 or later for the installed tools])
+AC_MSG_CHECKING([for Python 3.9 or later])
+check_python () {
+    python_path=$("[$]1" -c 'import sys
+if sys.version_info < (3, 9):
+    sys.exit(1)
+print(sys.executable)' 2>/dev/null) && test -n "$python_path"
+}
+AS_IF([test -n "$PYTHON"], [
+    check_python "$PYTHON" ||
+        AC_MSG_ERROR([$PYTHON must be a working Python 3.9 or later interpreter])
+], [
+    check_python python3 || check_python python ||
+        AC_MSG_ERROR([Python 3.9 or later is required. Set PYTHON to its path.])
+])
+AC_MSG_RESULT([$python_path])
 echo "export PYTHON=\"${python_path}\"" > conf/atools_python.sh
 
 # create atools.conf

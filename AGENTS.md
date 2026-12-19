@@ -13,10 +13,9 @@ installation checks and documentation builds.
   standard library imports from project imports with a blank line.
 * Keep functions focused. Document public interfaces and explain assumptions
   such as how task IDs map to input rows. Use context managers for files.
-* Prefer modern Python idioms compatible with the minimum version documented
-  in the [README](README.md#requirements). Flag any change that would raise
-  that minimum. Keep runtime code within the standard library unless a new
-  dependency and its deployment on compute nodes have been justified.
+* Use Python 3.9-compatible syntax and standard library APIs. Check changes
+  against the [deployment goals](docs/design_goals.md#keep-deployment-simple-across-clusters)
+  before raising the minimum or adding runtime dependencies.
 * Keep argument parsing and output formatting in the command modules under
   `lib/`. Put shared logic in `lib/vsc/atools/`. Raise specific exceptions
   there and translate them into diagnostics and exit codes at the command

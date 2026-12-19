@@ -1,7 +1,9 @@
 # Installation
 
 ## Requirements
-`atools` requires Python 3.2 or later and uses only the standard library.
+`atools` requires Python 3.9 or later and uses only the standard library.
+For a shared installation, choose a system interpreter available at the
+same path on login and compute nodes. Check its version on both.
 
 Supported queue systems and schedulers:
 
@@ -19,9 +21,14 @@ run
 $ ./configure --prefix=<install-path>
 $ make install
 ```
-`./configure` records the path to the `python` executable found on your
-`PATH`. Check `python --version` before configuring. To change the
-interpreter afterwards, edit `conf/atools_python.sh`.
+`./configure` checks `python3` and then `python` on your `PATH` and records
+the first compatible interpreter in `conf/atools_python.sh`. To select the
+system interpreter explicitly, for example when a virtual environment is
+active during installation, run
+
+```bash
+PYTHON=/usr/bin/python3 ./configure --prefix="$HOME/atools"
+```
 
 Slurm is the default scheduler. Use `./configure --with-batchsystem=SYSTEM`
 to select a batch system. The supported values for `SYSTEM` are
@@ -50,6 +57,6 @@ behavior after installation.
 Ensure that the `bin` directory is in your path when executing `atools`
 commands, i.e., by adding it to the `PATH` environment variable.
 
-Note that the Python run time dependency is "hidden" within `atools`
-configuration, and is only required from within the bash wrapper scripts,
-so using `atools` will not pollute any environment variables except `PATH`.
+The wrappers use the interpreter selected at installation. Users can
+choose modules and virtual environments for their applications without
+loading a Python module or activating a virtual environment for `atools`.

@@ -617,6 +617,7 @@ PACKAGE_URL=''
 
 ac_subst_vars='LTLIBOBJS
 LIBOBJS
+PYTHON
 AM_BACKSLASH
 AM_DEFAULT_VERBOSITY
 AM_DEFAULT_V
@@ -696,7 +697,8 @@ with_shell
 '
       ac_precious_vars='build_alias
 host_alias
-target_alias'
+target_alias
+PYTHON'
 
 
 # Initialize some variables set by options.
@@ -1336,6 +1338,12 @@ Optional Packages:
   --with-shell=SHELL      shell that is considered default: bash, sh, tcsh,
                           csh; default=bash
 
+
+Some influential environment variables:
+  PYTHON      Python 3.9 or later for the installed tools
+
+Use these variables to override the choices made by `configure' or to help
+it to find libraries and programs with nonstandard names/locations.
 
 Report bugs to <geertjan.bex@uhasselt.be>.
 _ACEOF
@@ -2665,10 +2673,30 @@ case $with_shell in #(
  ;;
 esac
 
-# create atools_python.sh file
-python_path=$(which python)
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: Setting Python to $python_path..." >&5
-printf "%s\n" "$as_me: Setting Python to $python_path..." >&6;}
+# Resolve the interpreter once so job scripts can change PATH freely.
+
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for Python 3.9 or later" >&5
+printf %s "checking for Python 3.9 or later... " >&6; }
+check_python () {
+    python_path=$("$1" -c 'import sys
+if sys.version_info < (3, 9):
+    sys.exit(1)
+print(sys.executable)' 2>/dev/null) && test -n "$python_path"
+}
+if test -n "$PYTHON"
+then :
+
+    check_python "$PYTHON" ||
+        as_fn_error $? "$PYTHON must be a working Python 3.9 or later interpreter" "$LINENO" 5
+
+else $as_nop
+
+    check_python python3 || check_python python ||
+        as_fn_error $? "Python 3.9 or later is required. Set PYTHON to its path." "$LINENO" 5
+
+fi
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $python_path" >&5
+printf "%s\n" "$python_path" >&6; }
 echo "export PYTHON=\"${python_path}\"" > conf/atools_python.sh
 
 # create atools.conf

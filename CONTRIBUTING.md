@@ -22,7 +22,9 @@ large implementation.
 
 ## Run the unit tests
 
-From the repository root, run the following in a Unix shell with Python 3.
+From the repository root, run the following in a Unix shell with Python 3.9
+or later. Test runtime changes on Python 3.9 to catch accidental use of
+newer syntax or standard library APIs.
 No installation or scheduler access is needed.
 
 ```bash
@@ -39,9 +41,9 @@ bug fix, check that the test fails before the fix and passes afterwards.
 ## Check an installation
 
 Use this extra check for changes to command wrappers, configuration or
-packaging. Start in a clean checkout with Bash, GNU Make, M4 and a
-`python` command that runs Python 3. Activating a Python 3 virtual
-environment provides that command.
+packaging. Start in a clean checkout with Bash, GNU Make, M4 and Python
+3.9 or later. To test a specific interpreter, set `PYTHON` to its absolute
+path when running `./configure`.
 
 `./configure` records the interpreter path in `conf/atools_python.sh` and
 rewrites the tracked file `conf/atools.conf`. Save any local configuration
