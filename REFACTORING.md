@@ -1,8 +1,8 @@
 # Refactoring atools for Python 3.9
 
 The aim is to make the six commands easier to test and maintain while
-keeping existing job scripts working. The next step is **3. Make task
-range formatting scale**. Each numbered section describes a pull request.
+keeping existing job scripts working. The next step is **4. Modernize the
+shared library**. Each numbered section describes a pull request.
 Split a section into smaller changes when the fixes can be reviewed and
 reverted independently. Tick each item as it lands and link the relevant
 pull request beside it.
@@ -94,26 +94,58 @@ results. Keep repeated task attempts for the separate design decision below.
 
 ## 3. Make task range formatting scale
 
-- [ ] Replace repeated `pop(0)` calls in
+- [x] Replace repeated `pop(0)` calls in
       [set2int_ranges()](lib/vsc/atools/int_ranges.py) with one forward
       pass over the sorted IDs. Extract formatting of a single interval.
-- [ ] Compare exact output for empty, singleton, contiguous and sparse
+- [x] Compare exact output for empty, singleton, contiguous and sparse
       sets. Check that parsing the formatted result recovers each nonempty
-      input set. The review prototype matched all 4,096 subsets of IDs
+      input set. Both versions matched on all 4,096 subsets of IDs
       0 through 11.
-- [ ] Time formatting alone before and after the change on the same host.
+- [x] Time formatting alone before and after the change on the same host.
       Build the input sets outside the timed region. Record the Python
       version, input sizes and repetitions.
 
-**Done when** output is unchanged and doubling the size of a large
-contiguous set no longer roughly quadruples the formatting time. The
-following local WSL measurements used Python 3.9.25 and the fastest of
-three runs. They provide a comparison for the prototype, not a CI limit.
+Doubling the contiguous input from 40,000 to 80,000 IDs increased the
+original time by 3.98× and the new time by 2.05×. The scan is now linear
+after sorting. Sorting still takes up to O(n log n) time and the sorted
+list uses O(n) space, where n is the number of IDs.
 
-| Input set | Original | Iterator prototype |
-| --- | ---: | ---: |
-| `set(range(1, 80001))` | 316 ms | 3.0 ms |
-| `set(range(1, 160001, 2))` | 346 ms | 13.5 ms |
+### Formatter benchmark
+
+[The benchmark](test/benchmark_ranges.py) compares the original formatter
+at commit `51e37a8` with the working copy. It checks exact output and
+nonempty round trips before timing. Each call sorts an existing set,
+groups the IDs and builds the output string. Input creation, parsing,
+process startup and I/O are excluded. Both inputs start at 1. Contiguous
+IDs increase by 1 and sparse IDs by 2, so every sparse ID is a singleton.
+
+| Input | IDs | Original (ms) | New (ms) | Speedup |
+| --- | ---: | ---: | ---: | ---: |
+| Contiguous | 10,000 | 5.228 ± 0.175 | 0.405 ± 0.037 | 12.9× |
+| Contiguous | 20,000 | 21.306 ± 0.909 | 0.846 ± 0.035 | 25.2× |
+| Contiguous | 40,000 | 79.608 ± 1.261 | 1.550 ± 0.070 | 51.4× |
+| Contiguous | 80,000 | 316.846 ± 3.284 | 3.184 ± 0.135 | 99.5× |
+| Sparse | 10,000 | 6.557 ± 0.068 | 2.227 ± 0.116 | 2.9× |
+| Sparse | 20,000 | 23.620 ± 0.305 | 4.683 ± 0.086 | 5.0× |
+| Sparse | 40,000 | 86.838 ± 1.472 | 9.201 ± 0.164 | 9.4× |
+| Sparse | 80,000 | 330.661 ± 3.520 | 19.389 ± 0.909 | 17.1× |
+
+Times are the mean ± sample standard deviation of ten per-call timings.
+Speedup is the original mean divided by the new mean. After one warmup
+per implementation, the script alternates execution order and batches
+short calls to target 20 ms per sample. These local results are for
+comparison only. CI should test correctness without timing thresholds.
+
+The run used CPython 3.9.25 under WSL2 on an Intel Core i7-11800H
+(8 cores, 16 logical CPUs), with one process pinned to logical CPU 2.
+To repeat from the repository root with the same interpreter on `PATH`,
+use an available CPU in the `taskset` command.
+
+```bash
+baseline=$(mktemp) &&
+git show 51e37a8:lib/vsc/atools/int_ranges.py > "$baseline" &&
+PYTHONPATH=lib taskset -c 2 python3 -B test/benchmark_ranges.py "$baseline" --repeats 10
+```
 
 ## 4. Modernize the shared library
 

@@ -1,5 +1,6 @@
 '''Module with utilities to deal with integer ranges such as 2,5-9'''
 
+from collections.abc import Iterable
 import re
 
 from vsc.atools.utils import ArrayToolsError
@@ -39,24 +40,24 @@ def int_ranges2set(ranges):
     return ids
 
 
-def set2int_ranges(todo):
-    '''Compute the ranges of arrays IDs that are still to do'''
-    todo_list = sorted(todo)
+def _format_interval(first: int, last: int) -> str:
+    """Format an inclusive interval, shortening singletons to one ID."""
+    return f'{first:d}' if first == last else f'{first:d}-{last:d}'
+
+
+def set2int_ranges(todo: Iterable[int]) -> str:
+    """Format distinct task IDs as comma-separated, ascending ranges."""
+    items = iter(sorted(todo))
+    first = next(items, None)
+    if first is None:
+        return ''
+
+    previous = first
     ranges = []
-    if todo_list:
-        range_min = todo_list.pop(0)
-        previous = range_min
-        while todo_list:
-            item = todo_list.pop(0)
-            if previous + 1 != item:
-                if range_min != previous:
-                    ranges.append('{0:d}-{1:d}'.format(range_min, previous))
-                else:
-                    ranges.append('{0:d}'.format(range_min))
-                range_min = item
-            previous = item
-        if range_min != previous:
-            ranges.append('{0:d}-{1:d}'.format(range_min, previous))
-        else:
-            ranges.append('{0:d}'.format(range_min))
+    for item in items:
+        if item != previous + 1:
+            ranges.append(_format_interval(first, previous))
+            first = item
+        previous = item
+    ranges.append(_format_interval(first, previous))
     return ','.join(ranges)

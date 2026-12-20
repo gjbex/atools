@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 
+from itertools import combinations
 import unittest
 
 from vsc.atools.int_ranges import (int_ranges2set, InvalidRangeSpecError,
@@ -55,6 +56,23 @@ class TestIntRanges(unittest.TestCase):
         expected_range = ''
         int_range = set2int_ranges(set())
         self.assertEqual(expected_range, int_range)
+
+    def test_all_subsets_of_twelve_ids(self):
+        # Identify interval boundaries by membership, independently of
+        # the formatter's traversal. The parser requires a nonempty string.
+        for size in range(13):
+            for subset in combinations(range(12), size):
+                ids = set(subset)
+                starts = [i for i in subset if i - 1 not in ids]
+                ends = [i for i in subset if i + 1 not in ids]
+                expected = ','.join(
+                    str(a) if a == b else f'{a}-{b}'
+                    for a, b in zip(starts, ends)
+                )
+                formatted = set2int_ranges(ids)
+                self.assertEqual(formatted, expected, subset)
+                if subset:
+                    self.assertEqual(int_ranges2set(formatted), set(subset))
 
     def test_contiguous2range(self):
         expected_range = '3-8'
