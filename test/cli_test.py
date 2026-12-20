@@ -2,14 +2,13 @@
 
 import csv
 import os
-from pathlib import Path
 import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
-
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -335,6 +334,70 @@ class TestCommands(CommandTestCase):
         self.assertEqual(combined, 'first\nthird\n')
         self.assertEqual((self.work / 'out-1').read_text(), 'first\n')
         self.assertEqual((self.work / 'out-3').read_text(), 'third\n')
+
+    def test_invalid_reduction_options_preserve_files(self):
+        source = self.work / 'out-1'
+        output = self.work / 'combined'
+        cases = [
+            ('out-{t}', ['--empty', 'true'], 'both --empty and --reduce'),
+            ('out-{t}', ['--reduce', 'true'], 'both --empty and --reduce'),
+            ('out-{t}', ['--empty_args', "'"], 'invalid reducer arguments'),
+            ('out-{t}', ['--reduce_args', '"'], 'invalid reducer arguments'),
+            ('out-{unknown}', [], 'invalid file pattern'),
+            ('out-{t', [], 'invalid file pattern'),
+            ('out-{t:bad}', [], 'invalid file pattern'),
+        ]
+        for pattern, options, diagnostic in cases:
+            with self.subTest(pattern=pattern, options=options):
+                source.write_text('keep me\n')
+                output.write_text('prior result\n')
+                result = self.invoke('areduce', '-t', '1', '--pattern',
+                                     pattern, '--out', 'combined',
+                                     '--rm_orig', *options)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual(result.stdout, '')
+                self.assertIn(diagnostic, result.stderr)
+                self.assertNotIn('Traceback', result.stderr)
+                self.assertEqual(source.read_text(), 'keep me\n')
+                self.assertEqual(output.read_text(), 'prior result\n')
+
+    def test_quiet_reduction_skips_missing_input(self):
+        (self.work / 'out-1').write_text('first\n')
+        (self.work / 'out-3').write_text('third\n')
+        stdout = self.output('areduce', '-t', '1-3', '--pattern', 'out-{t}',
+                             '--out', 'combined', '--quiet')
+        self.assertEqual(stdout, '')
+        combined = (self.work / 'combined').read_text()
+        self.assertEqual(combined, 'first\nthird\n')
+
+    def test_quiet_reduction_still_reports_no_inputs(self):
+        result = self.invoke('areduce', '-t', '1-2', '--pattern', 'out-{t}',
+                             '--out', 'combined', '--quiet')
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('no input files found', result.stderr)
+        self.assertNotIn('warning', result.stderr)
+        self.assertFalse((self.work / 'combined').exists())
+
+    def test_failed_initializer_keeps_all_inputs(self):
+        first = self.work / 'out-1'
+        second = self.work / 'out-2'
+        first.write_text('first\n')
+        second.write_text('second\n')
+        initializer = self.work / 'init'
+        initializer.write_text('#!/bin/sh\nexit 17\n')
+        initializer.chmod(0o700)
+        # If the reducer runs, touch will create the combined file.
+        result = self.invoke('areduce', '-t', '1-2', '--pattern', 'out-{t}',
+                             '--out', 'combined', '--rm_orig',
+                             '--empty', './init', '--reduce', 'touch')
+        self.assertEqual(result.returncode, 17, result.stderr)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('Subprocess error', result.stderr)
+        self.assertNotIn('Traceback', result.stderr)
+        self.assertFalse((self.work / 'combined').exists())
+        self.assertEqual(first.read_text(), 'first\n')
+        self.assertEqual(second.read_text(), 'second\n')
 
     def test_failed_reducer_keeps_input(self):
         source = self.work / 'out-1'

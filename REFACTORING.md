@@ -242,11 +242,12 @@ without adding any tests.
       verify durations and ordering by node and numeric task ID. Both
       formats now label the second column `task ID`. The [aload guide](docs/aload.md)
       explains the change for scripts that read CSV headers.
-- [ ] **5. Protect reduction inputs.** Test [areduce](lib/areduce.py) with
-      either custom script missing, unmatched quotes in `--empty_args` or
-      `--reduce_args`, unknown placeholders and malformed file patterns.
-      Check that `--quiet` suppresses missing-file warnings and that a
-      failed initializer leaves all inputs intact even with `--rm_orig`.
+- [x] **5. Protect reduction inputs.** The [CLI tests](test/cli_test.py)
+      verify that `areduce` preserves inputs and prior output when given
+      only one custom script, unmatched quotes or invalid file patterns.
+      With `--rm_orig`, a failed initializer leaves all inputs intact and
+      stops the reducer from running. With `--quiet`, missing files produce
+      no warnings, but an entirely missing input set still causes an error.
 
 ### Remaining checks and coverage targets
 
