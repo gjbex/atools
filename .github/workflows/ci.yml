@@ -69,6 +69,8 @@ jobs:
     name: Python checks and coverage
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      coverage: ${{ steps.coverage.outputs.percent }}
     steps:
       - *checkout
       - &python311
@@ -82,12 +84,54 @@ jobs:
       - name: Type check against Python 3.9
         run: mypy --python-version 3.9 lib/vsc lib/*.py
       - name: Report in-process test coverage
+        id: coverage
         working-directory: test
         env:
           PYTHONPATH: ../lib
         run: |
           python -m coverage run --source=../lib -m unittest discover -p '*_test.py'
           python -m coverage report --show-missing
+          percent=$(python -m coverage report --format=total)
+          echo "percent=$percent" >> "$GITHUB_OUTPUT"
+
+  badge:
+    name: Publish coverage badge
+    needs: quality
+    if: github.event_name == 'push' && github.ref == 'refs/heads/development'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency: coverage-badge
+    steps:
+      - name: Update the Shields endpoint when coverage changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PERCENT: ${{ needs.quality.outputs.coverage }}
+        run: |
+          [[ "$PERCENT" =~ ^([0-9]{1,2}|100)$ ]] || exit 1
+          git init -b coverage-badge
+          git config credential.helper '!gh auth git-credential'
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          # Ignore reruns of older commits, including out-of-order finishes.
+          heads=$(git ls-remote --heads origin development coverage-badge)
+          if [[ $(awk '$2 == "refs/heads/development" {print $1}' <<< "$heads") != "$GITHUB_SHA" ]]; then
+            echo "Development has moved on. Skipping badge update."
+            exit 0
+          fi
+          if grep -q 'refs/heads/coverage-badge$' <<< "$heads"; then
+            git pull --ff-only --depth=1 origin coverage-badge
+          fi
+          printf '{"schemaVersion":1,"label":"coverage","message":"%s%%","color":"blue"}\n' \
+            "$PERCENT" > coverage.json
+          git add coverage.json
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update coverage for $GITHUB_SHA"
+          git push origin HEAD:refs/heads/coverage-badge
 
   docs:
     name: Documentation

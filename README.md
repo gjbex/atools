@@ -2,7 +2,7 @@
 
 [![Documentation Status](https://readthedocs.org/projects/atools/badge/?version=latest)](http://atools.readthedocs.io/en/latest/?badge=latest)
 [![CI](https://github.com/gjbex/atools/actions/workflows/ci.yml/badge.svg)](https://github.com/gjbex/atools/actions/workflows/ci.yml)
-[![Code coverage: 88%](https://img.shields.io/badge/coverage-88%25-brightgreen)](https://github.com/gjbex/atools/actions/runs/50621809251/job/156200939684)
+[![Code coverage on development](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgjbex%2Fatools%2Fcoverage-badge%2Fcoverage.json)](https://github.com/gjbex/atools/actions/workflows/ci.yml?query=branch%3Adevelopment)
 
 `atools` is intended to facilitate working with job arrays, a feature
 supported by a resource manager such as PBS torque, or a scheduler such

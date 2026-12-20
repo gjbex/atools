@@ -66,6 +66,12 @@ Coverage measures code executed in the test process. Lines exercised only
 by command subprocesses can appear as missing. Use the report to guide
 new tests. There is no minimum coverage percentage.
 
+After the coverage job succeeds on a push to `development`, a separate
+job publishes the rounded percentage to `coverage.json` on the
+`coverage-badge` branch. It uses the built-in GitHub token and needs
+permission to create and update that branch. Shields.io reads this file
+for the README badge. Cached percentages may take a few minutes to refresh.
+
 ## Check an installation
 
 Use this extra check for changes to command wrappers, configuration or
