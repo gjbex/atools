@@ -230,11 +230,12 @@ without adding any tests.
       return `3`. Only `--redo` still reports the earlier failure. The tests
       also check that `-t` intersects the IDs available in the shortest CSV
       input regardless of file order.
-- [ ] **3. Validate site configuration.** Add `test/config_test.py` with
-      temporary files missing `[global]`, a scheduler section or a required
-      option. Test empty values, unsupported shells and the legacy
-      `get_default_shell()` interface. Check `ConfigFileError`, the source
-      path in diagnostics and command exit status 51.
+- [x] **3. Validate site configuration.** The [configuration tests](test/config_test.py)
+      use temporary files to check missing sections and options, empty
+      values and unsupported shells. They verify `ConfigFileError`, the
+      source path in diagnostics and exit status 51 from `aenv`. They
+      also cover shell overrides, the legacy `get_default_shell()` query
+      and the Bash fallback when a site omits the shell setting.
 - [ ] **4. Check per-node timing reports.** Exercise `aload --list_slaves`
       with [multiple nodes](test/data/test_multinode.log), both output
       formats, `--no_failed` and an empty selection. Verify ordering by
