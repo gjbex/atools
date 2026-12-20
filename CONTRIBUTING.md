@@ -42,9 +42,10 @@ bug fix, check that the test fails before the fix and passes afterwards.
 
 [GitHub Actions](.github/workflows/ci.yml) runs the source tests on Python
 3.9 through 3.15 on pushes and pull requests. It sets `ATOOLS_STRICT_TESTS=1`
-so known defects fail the run. The installation job uses Python 3.9 with
-both C shell variants installed. The strict documentation build uses the
-Python 3.11 environment described below.
+so known defects fail the run. The matrix, coverage and installation jobs
+install both `csh` and `tcsh`. Local tests skip checks for missing shells.
+The installation job uses Python 3.9. The strict documentation build uses
+the Python 3.11 environment described below.
 
 To reproduce the development checks, run these commands from the repository
 root in a separate Python 3.11 virtual environment.
