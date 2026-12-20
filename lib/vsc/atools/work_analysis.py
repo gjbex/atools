@@ -1,13 +1,13 @@
 """Select array tasks from CSV records, explicit ranges and log events."""
 
-import csv
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, Optional
 
+from vsc.atools.data import DEFAULT_SNIFF, count_rows
 from vsc.atools.int_ranges import int_ranges2set
 from vsc.atools.log_parser import LogParser
-from vsc.atools.utils import ArrayToolsError, FilePath, SnifferError
+from vsc.atools.utils import ArrayToolsError, FilePath
 
 if TYPE_CHECKING:
     from vsc.atools.log_analysis import DuplicateTaskError, LogAnalyzer
@@ -46,24 +46,10 @@ class TaskStatus(NamedTuple):
     failed: set[int]
 
 
-def _count_rows(filename: FilePath, sniff: int, no_sniffer: bool) -> int:
-    with Path(filename).open() as csv_file:
-        if no_sniffer:
-            reader = csv.DictReader(csv_file, restkey='rest')
-        else:
-            try:
-                dialect = csv.Sniffer().sniff(csv_file.read(sniff))
-            except csv.Error as error:
-                raise SnifferError(error) from error
-            csv_file.seek(0)
-            reader = csv.DictReader(csv_file, restkey='rest', dialect=dialect)
-        return sum(1 for _ in reader)
-
-
-def _compute_data_ids(data_files: Sequence[FilePath], sniff: int = 1024,
-                      no_sniffer: bool = False) -> set[int]:
+def _compute_data_ids(data_files: Sequence[FilePath], sniff: int,
+                      no_sniffer: bool) -> set[int]:
     """Only rows present in every file have a complete parameter set."""
-    count = min(_count_rows(path, sniff, no_sniffer) for path in data_files)
+    count = min(count_rows(path, sniff, no_sniffer) for path in data_files)
     return set(range(1, count + 1))
 
 
@@ -72,7 +58,7 @@ def compute_items_todo(
     t_str: Optional[str],
     log_files: Optional[Sequence[FilePath]],
     must_redo: bool = False,
-    sniff: int = 1024,
+    sniff: int = DEFAULT_SNIFF,
     no_sniffer: bool = False,
 ) -> TaskStatus:
     """Select unfinished tasks, optionally retrying failures.

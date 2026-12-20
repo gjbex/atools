@@ -1,16 +1,18 @@
 # Configuration file
 
 If `atools` was installed for you by your friendly local system
-administrator, you do not have to worry about the log file, it is installed
-with `atools` and configured to do the right thing on your system.
+administrator, the installation normally includes a site configuration
+in `conf/atools.conf`. Use `--conf FILE` to select a different file for one
+invocation. Explicit options such as `--shell` and `--mode` take precedence
+over settings in the selected file.
 
-The log file is in Python's `ConfigParser` format, and contains the
-defaults for the system `atools` is installed on.  The first `global`
-section is where these defaults are set.
+The configuration uses Python's `ConfigParser` format. The `global`
+section contains the site defaults. A standard installation uses
+
 ```
 [global]
 # batch system to use
-batch_system = torque
+batch_system = slurm
 # default reduce mode
 mode = text
 # default Linux shell
@@ -28,7 +30,8 @@ The supported standard reduction modes are:
 
 * `text`: concatenate text files, assuming no header information,
 * `csv`: concatenate CSV files, assuming the first line contains the
-    column definitions.
+    column definitions,
+* `body`: concatenate text files after skipping header and footer lines.
 
 The supported shells are:
 

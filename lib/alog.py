@@ -4,86 +4,83 @@ import fcntl
 import os
 import re
 import socket
-import sys
-from argparse import ArgumentParser
+from argparse import ArgumentParser, Namespace
+from collections.abc import Sequence
 from datetime import datetime
+from typing import Optional
 
-from vsc.atools.config import get_var_config
+from vsc.atools.cli import UsageError, add_config_option, run_cli
+from vsc.atools.config import Configuration
 from vsc.atools.log_parser import LogEvent
-from vsc.atools.utils import ArrayToolsError, EnvVarError
+from vsc.atools.utils import EnvVarError
 
 
-def get_log_name(var_names):
-    '''Compute the log name from the environment variables defined
-    by the batch system'''
+def create_parser() -> ArgumentParser:
+    """Define the alog command line."""
+    parser = ArgumentParser(description='Record a task in the job log')
+    parser.add_argument('--state', choices=['start', 'end'], required=True,
+                        help='record the start or end of a task')
+    parser.add_argument('--exit', type=int,
+                        help='task exit code (required for --state end)')
+    add_config_option(parser)
+    return parser
+
+
+def _variable(names: dict[str, str], key: str) -> str:
     try:
-        job_name = os.environ[var_names['job_name_var']]
-        job_id = os.environ[var_names['job_id_var']]
-        submission_dir = os.environ[var_names['submission_dir']]
+        return os.environ[names[key]]
     except KeyError as error:
         raise EnvVarError(error.args[0]) from error
-    job_name = re.sub(r'-\d+$', '', job_name)
-    job_id = re.sub(r'\[\d+\].*$', '', job_id)
-    return '{0}/{1}.log{2}'.format(submission_dir, job_name, job_id)
 
 
-def create_start_msg(var_names):
-    '''Create a work item start log entry'''
-    try:
-        work_item_id = os.environ[var_names['array_idx_var']]
-    except KeyError as error:
-        raise EnvVarError(error.args[0]) from error
-    hostname = socket.gethostname()
-    time_stamp = datetime.now().replace(microsecond=0)
-    event = LogEvent(time_stamp, 'started', work_item_id, hostname)
-    return str(event)
+def get_log_name(var_names: dict[str, str]) -> str:
+    """Derive the shared log path from scheduler variables."""
+    name = re.sub(r'-\d+$', '', _variable(var_names, 'job_name_var'))
+    job_id = re.sub(r'\[\d+\].*$', '', _variable(var_names, 'job_id_var'))
+    directory = _variable(var_names, 'submission_dir')
+    return f'{directory}/{name}.log{job_id}'
 
 
-def create_end_msg(exit_code, var_names):
-    '''Create a work item end log entry'''
-    try:
-        work_item_id = os.environ[var_names['array_idx_var']]
-    except KeyError as error:
-        raise EnvVarError(error.args[0]) from error
-    hostname = socket.gethostname()
-    time_stamp = datetime.now().replace(microsecond=0)
-    if exit_code == 0:
-        event_type = 'completed'
+def _message(names: dict[str, str], state: str,
+             status: Optional[int] = None) -> str:
+    task = _variable(names, 'array_idx_var')
+    stamp = datetime.now().replace(microsecond=0)
+    return str(LogEvent(stamp, state, task, socket.gethostname(), status))
+
+
+def create_start_msg(var_names: dict[str, str]) -> str:
+    """Format the start record for the current task."""
+    return _message(var_names, 'started')
+
+
+def create_end_msg(exit_code: int, var_names: dict[str, str]) -> str:
+    """Format a completion or failure record."""
+    state = 'completed' if exit_code == 0 else 'failed'
+    return _message(var_names, state, exit_code)
+
+
+def run(options: Namespace) -> int:
+    """Append one complete record while holding the log file lock."""
+    if options.state == 'end' and options.exit is None:
+        raise UsageError('--state end requires --exit')
+    names = Configuration(options.conf).variables(
+        'array_idx_var', 'job_name_var', 'job_id_var', 'submission_dir'
+    )
+    if options.state == 'start':
+        message = create_start_msg(names)
     else:
-        event_type = 'failed'
-    event = LogEvent(time_stamp, event_type, work_item_id, hostname,
-                     exit_code)
-    return str(event)
+        message = create_end_msg(options.exit, names)
+    with open(get_log_name(names), 'a') as log_file:
+        fcntl.lockf(log_file, fcntl.LOCK_EX)
+        log_file.write(message + os.linesep)
+        log_file.flush()
+    return 0
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    """Record one task event."""
+    return run_cli(create_parser(), run, argv)
+
 
 if __name__ == '__main__':
-    arg_parser = ArgumentParser(description='Work item logger')
-    arg_parser.add_argument('--state', choices=['start', 'end'],
-                            required=True, help='indicate work item '
-                                                'start or end')
-    arg_parser.add_argument('--exit', type=int,
-                            help='exit code of the work item')
-    arg_parser.add_argument('--conf', help='configuration file')
-    options = arg_parser.parse_args()
-    if options.conf:
-        conf_filename = options.conf
-    else:
-        conf_filename = os.path.join(os.path.dirname(__file__),
-                                     '..', 'conf', 'atools.conf')
-    try:
-        var_names = get_var_config(conf_filename)
-        if options.state == 'start':
-            msg = create_start_msg(var_names)
-        else:
-            msg = create_end_msg(options.exit, var_names)
-        log_name = get_log_name(var_names)
-        with open(log_name, 'a') as log_file:
-            fcntl.lockf(log_file, fcntl.LOCK_EX)
-            log_file.write(msg + os.linesep)
-            log_file.flush()
-            fcntl.lockf(log_file, fcntl.LOCK_UN)
-    except OSError as error:
-        sys.stderr.write(f'### IOError: {error}')
-        sys.exit(error.errno)
-    except ArrayToolsError as error:
-        print(f'### error: {error}', file=sys.stderr)
-        sys.exit(error.errno)
+    raise SystemExit(main())

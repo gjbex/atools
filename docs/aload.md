@@ -49,7 +49,8 @@ import of that file and exits with status 33. Earlier imports remain
 intact. Analyse separate attempts in separate databases. You can still
 give [`arange`](arange.md) all the logs when resuming an array.
 
-Lastly, you can provide your own configuration file using the
-`--conf <config-file>` option.
+`aload` reads timings directly from logs or the database. It needs no
+scheduler configuration. If you supply `--conf`, it checks that the file
+is readable and contains a `[global]` section.
 
 Help on the command is printed using the `--help` flag.

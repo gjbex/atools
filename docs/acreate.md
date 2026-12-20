@@ -19,16 +19,19 @@ If `aenv` is to be used, in addition to logging, you simply add the
 $ acreate  --data data.csv --  jobscript.slurm  > jobscript_atools.slurm
 ```
 
-The default shell is the one specified in the configuration file, but
-this can be overridden on the command line using the `--shell` option,
-e.g., if `jobscript.slurm` where a tcsh shell script, you would use
+The selected configuration determines the shell syntax for assignments.
+Use `--shell` to override it. The bundled template uses Bash process
+substitution when you supply `--data`. For other shells, supply a template
+that uses the appropriate syntax for loading variables and logging the
+exit status.
 
 ```bash
-$ acreate  --shell tcsh  jobscript.slurm  >  jobscript_atools.slurm
+$ acreate --shell bash --conf site.conf jobscript.slurm --data data.csv > jobscript_atools.slurm
 ```
 
-It is also possible to supply your own template instead of the one provided
-by `atools` in the `tmpls` directory using the `--tmpl` option, and you
-can use your own configuration file with `--conf`.
+When you specify `--conf`, the generated script passes the absolute
+configuration path to `aenv` and `alog`. Make sure compute nodes can read
+that path. Custom templates supplied via `--tmpl` can use `{alog}` in place
+of a hard-coded `alog` command to pass the same override.
 
 Help on the command is printed using the `--help` flag.

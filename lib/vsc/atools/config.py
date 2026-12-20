@@ -5,6 +5,13 @@ from pathlib import Path
 from typing import Optional
 
 from vsc.atools.utils import ArrayToolsError, FilePath
+from vsc.shell import get_shells
+
+ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_CONFIG = ROOT / 'conf' / 'atools.conf'
+DEFAULT_TEMPLATE = ROOT / 'tmpls' / 'job_script.tmpl'
+BIN_DIR = ROOT / 'bin'
+REDUCE_DIR = ROOT / 'reduce'
 
 
 class ConfigFileError(ArrayToolsError):
@@ -16,43 +23,77 @@ class ConfigFileError(ArrayToolsError):
         super().__init__(f'config file error: {message}')
 
 
-def _read_config(config_filename: FilePath) -> ConfigParser:
-    parser = ConfigParser()
-    try:
-        with Path(config_filename).open() as source:
-            parser.read_file(source)
-    except (OSError, Error) as error:
-        raise ConfigFileError(str(error)) from error
-    if 'global' not in parser:
-        raise ConfigFileError(f'{config_filename} has no [global] section')
-    return parser
+class Configuration:
+    """Read one configuration per command and validate settings as needed."""
+
+    def __init__(self, filename: Optional[FilePath] = None) -> None:
+        self.path = Path(filename) if filename is not None else DEFAULT_CONFIG
+        self._parser = ConfigParser()
+        try:
+            with self.path.open() as source:
+                self._parser.read_file(source)
+        except (OSError, Error, UnicodeError) as error:
+            raise ConfigFileError(str(error)) from error
+        if 'global' not in self._parser:
+            raise ConfigFileError(f'{self.path} has no [global] section')
+
+    def _setting(self, section: str, key: str) -> str:
+        try:
+            value = self._parser.get(section, key)
+        except Error as error:
+            raise ConfigFileError(f'{self.path}: {error}') from error
+        if not value:
+            raise ConfigFileError(f'{self.path}: empty [{section}] {key}')
+        return value
+
+    def default_shell(self) -> Optional[str]:
+        """Older site configurations may omit the shell setting."""
+        if not self._parser.has_option('global', 'shell'):
+            return None
+        return self._setting('global', 'shell')
+
+    def shell(self, override: Optional[str] = None) -> str:
+        """Prefer the command line, then the site setting, then Bash."""
+        shell = override or self.default_shell() or 'bash'
+        if shell not in get_shells():
+            raise ConfigFileError(f'{self.path}: unknown shell {shell!r}')
+        return shell
+
+    def variables(self, *required: str) -> dict[str, str]:
+        """Validate only the scheduler keys used by this operation."""
+        scheduler = self._setting('global', 'batch_system')
+        try:
+            names = dict(self._parser.items(scheduler))
+        except Error as error:
+            raise ConfigFileError(f'{self.path}: {error}') from error
+        for key in required:
+            if not names.get(key):
+                raise ConfigFileError(
+                    f'{self.path}: missing [{scheduler}] {key}'
+                )
+        return names
+
+    @property
+    def array_index_variable(self) -> str:
+        """Return the scheduler variable naming the current array task."""
+        return self.variables('array_idx_var')['array_idx_var']
+
+    def reducers(self, mode: Optional[str] = None) -> tuple[str, str]:
+        """Select reduction scripts, allowing a command-line override."""
+        section = mode or self._setting('global', 'mode')
+        return (self._setting(section, 'empty'),
+                self._setting(section, 'reduce'))
 
 
+# Keep the original single-query functions for existing library callers.
 def get_default_shell(config_filename: FilePath) -> Optional[str]:
-    """Return the default shell, if configured."""
-    parser = _read_config(config_filename)
-    try:
-        return parser['global'].get('shell')
-    except Error as error:
-        raise ConfigFileError(str(error)) from error
+    return Configuration(config_filename).default_shell()
 
 
 def get_var_config(config_filename: FilePath) -> dict[str, str]:
-    """Return environment variable names for the selected scheduler."""
-    parser = _read_config(config_filename)
-    try:
-        batch_system = parser['global']['batch_system']
-        return dict(parser.items(batch_system))
-    except (Error, KeyError) as error:
-        raise ConfigFileError(str(error)) from error
+    return Configuration(config_filename).variables()
 
 
 def get_mode_config(config_filename: FilePath,
                     mode: Optional[str] = None) -> tuple[str, str]:
-    """Return the initializer and reducer for the selected or default mode."""
-    parser = _read_config(config_filename)
-    try:
-        section = parser[mode or parser['global']['mode']]
-        return section['empty'], section['reduce']
-    except (Error, KeyError) as error:
-        raise ConfigFileError(str(error)) from error
+    return Configuration(config_filename).reducers(mode)

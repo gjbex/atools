@@ -55,10 +55,17 @@ prefix=$(mktemp -d) &&
 ./configure --prefix="$prefix" &&
 ./test/run_tests.sh &&
 make install &&
+ATOOLS_TEST_PREFIX="$prefix" ./test/run_tests.sh &&
 "$prefix/bin/arange" -t 1-3
 ```
 
-The last command should print `1-3`. If you change `configure.ac` or a
+The last command should print `1-3`. With `ATOOLS_TEST_PREFIX` set, the
+subprocess tests run the installed wrappers. Use a disposable installation
+with the default Slurm, Bash and text reduction settings. The tests simulate
+the scheduler. Without that variable the tests use a temporary copy of the
+source tree. Direct Python tests always exercise the checkout.
+
+If you change `configure.ac` or a
 `Makefile.am`, run `./autogen.sh` with Autoconf and Automake installed
 before configuring. Review generated changes with `git diff` and leave
 unrelated local settings out of your commit.

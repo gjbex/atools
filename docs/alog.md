@@ -70,7 +70,7 @@ The format is `<task-id> <status> by <node-name> at <time-stamp>`, followed
 by `: <exit-status>` for failed jobs.  For this particular example, task
 1 didn't complete, 2 failed, and 3 completed successfully.
 
-`alog` takes a single option, `--conf <conf>` to specify your own
-configuration file.
+Use `--conf FILE` to override the site configuration. When recording the
+end of a task with `--state end`, supply its exit status with `--exit`.
 
 Help on the command is printed using the `--help` flag.

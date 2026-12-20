@@ -17,6 +17,12 @@ ROOT = Path(__file__).resolve().parents[1]
 class CommandTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # Optionally exercise a real installation configured for Slurm.
+        if os.environ.get('ATOOLS_TEST_PREFIX'):
+            prefix = Path(os.environ['ATOOLS_TEST_PREFIX']).resolve()
+            cls.bin_dir = prefix / 'bin'
+            return
+
         # Give the wrappers their own configuration, independent of any
         # local installation. Use the same interpreter as the test runner.
         install = tempfile.TemporaryDirectory()
@@ -198,11 +204,52 @@ class TestCommands(CommandTestCase):
                              '--data', 'params.csv')
         self.assertEqual(stdout, 'export x="3"\nexport y="4"\n')
 
+    def test_acreate_propagates_scheduler_override(self):
+        self.env.update(PBS_ARRAYID='2', PBS_JOBID='123', PBS_JOBNAME='pbs',
+                        PBS_O_WORKDIR=str(self.work), SLURM_ARRAY_TASK_ID='1')
+        (self.work / 'params file.csv').write_text('x,y\n1,2\n3,4\n')
+        (self.work / 'job.sh').write_text('#!/bin/bash\necho "$x $y"\n')
+        config = (ROOT / 'test/data/atools_torque.conf').read_text()
+        config = config.replace('[torque]', '[torque]\n'
+                                'submission_dir = PBS_O_WORKDIR')
+        (self.work / 'pbs site.conf').write_text(config)
+        script = self.output('acreate', 'job.sh', '--conf', 'pbs site.conf',
+                             '--data', 'params file.csv')
+        result = subprocess.run(
+            ['bash'], input=script, cwd=self.work, env=self.env,
+            text=True, capture_output=True, timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, '')
+        self.assertEqual(result.stdout, '3 4\n')
+        log = (self.work / 'pbs.log123').read_text()
+        self.assertIn('2 started by ', log)
+        self.assertIn('2 completed by ', log)
+
+    def test_csv_record_boundaries_and_sniff_limit(self):
+        (self.work / 'input.csv').write_text(
+            'x;y\n1;"two\nlines"\n\n3;four\n'
+        )
+        args = ['--data', 'input.csv', '--sniff', '4']
+        self.assertEqual(self.output('arange', *args), '1-2\n')
+        self.assertEqual(self.output('aenv', *args, '--id', '2'),
+                         'export x="3"\nexport y="four"\n')
+
+    def test_missing_explicit_configuration_for_all_commands(self):
+        for args in [('acreate', 'job.sh'), ('aenv', '--data', 'data.csv'),
+                     ('alog', '--state', 'start'), ('aload',),
+                     ('arange', '-t', '1'),
+                     ('areduce', '-t', '1', '--pattern', '{t}', '--out', 'o')]:
+            with self.subTest(command=args[0]):
+                result = self.invoke(*args, '--conf', 'missing.conf')
+                self.assertEqual(result.returncode, 51, result.stderr)
+                self.assertEqual(result.stdout, '')
+                self.assertIn('missing.conf', result.stderr)
+
     def test_missing_configuration(self):
         (self.work / 'params.csv').write_text('x,y\n1,2\n')
         result = self.invoke('aenv', '--conf', 'missing.conf', '--id', '1',
                              '--data', 'params.csv')
-        # Do not make the current uncaught KeyError part of the interface.
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.stdout, '')
         self.assertTrue(result.stderr)

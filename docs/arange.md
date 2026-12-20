@@ -23,11 +23,10 @@ $ arange  --data data.csv  --log jobscript.slurm.log10493  --summary
 In case a job has been resumed, you should list all log files relevant to
 the job to get correct results.
 
-Since `arange` parses the data file, it also has the `--sniff` option to
-specify the number of bytes to use to determine the dialect of the CSV
-file.  For files with many columns, the number of bytes the sniffer will
-use to determine the file's structure and dialect should be increased
-from the default value.
+Like [`aenv`](aenv.md), `arange` samples the first 1024 characters of each
+input to detect the CSV dialect. Use `--sniff` to change the sample size.
+If you supply several files, the shortest file determines the number of
+tasks. A quoted record spanning several lines counts as one task.
 
 For data files that have a single column only, the sniffer gets confused.
 It can be switched off using the `--no_sniffer` option.
@@ -57,5 +56,8 @@ $ arange  -t 1-250  --log jobscript.slurm.log10493`
 
 If you want to include the tasks that failed, for instance when a bug that
 caused this was fixed, simply add the `--redo` flag when invoking `arange`.
+
+`arange` needs no scheduler configuration. If you supply `--conf`, it
+checks that the file is readable and contains a `[global]` section.
 
 Help on the command is printed using the `--help` flag.

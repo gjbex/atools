@@ -1,8 +1,8 @@
 # Refactoring atools for Python 3.9
 
 The aim is to make the six commands easier to test and maintain while
-keeping existing job scripts working. The next step is **5. Simplify the
-command implementations**. Each numbered section describes a pull request.
+keeping existing job scripts working. All five phases are complete.
+Automated checks and the separate proposals below remain open.
 Split a section into smaller changes when the fixes can be reviewed and
 reverted independently. Tick each item as it lands and link the relevant
 pull request beside it.
@@ -173,22 +173,20 @@ cover logs supplied in either order and running `arange` without SQLite.
 
 ## 5. Simplify the command implementations
 
-- [ ] Load [configuration](lib/vsc/atools/config.py) once per invocation.
-      Centralize default paths, validation and overrides. Keep scheduler
-      environment variable names in the configuration.
-- [ ] Share CSV dialect detection and row iteration between
-      [aenv](lib/aenv.py) and [work analysis](lib/vsc/atools/work_analysis.py).
-      Preserve `--sniff`, `--no_sniffer`, row numbering and the shortest
-      input file rule. Stop reading once the requested row is found.
-- [ ] Introduce `create_parser()`, `run(options)` and `main(argv=None)`
-      one command at a time. Return exit codes from `main()` and raise
-      `SystemExit` at the entry point. Share only common CLI behaviour.
-- [ ] Keep installed command tests alongside direct tests of parsing and
-      execution. Update help, examples and documentation where necessary.
-
-**Done when** all six installed commands pass the interface checks from
-step 1, including explicit configuration overrides and independent use of
-`aenv` and `arange`.
+- [x] Load [configuration](lib/vsc/atools/config.py) once per invocation
+      when needed. Centralize default paths, validation and overrides.
+      Keep scheduler environment variable names in the configuration.
+- [x] Share [CSV detection and iteration](lib/vsc/atools/data.py) between
+      `aenv` and `arange`. Preserve `--sniff`, `--no_sniffer`, one-based
+      record numbers and the shortest input file rule. Stop reading as
+      soon as `aenv` finds the requested record.
+- [x] Give each command a `create_parser()`, `run(options)` and
+      `main(argv=None)`. The [CLI helper](lib/vsc/atools/cli.py) translates
+      parser exits and command errors into return codes for `main()`.
+- [x] Run [direct tests](test/command_test.py) alongside the
+      [command interface tests](test/cli_test.py). The latter also run
+      against a [temporary installation](CONTRIBUTING.md#check-an-installation)
+      using `ATOOLS_TEST_PREFIX`.
 
 ## Automated checks
 
