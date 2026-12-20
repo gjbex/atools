@@ -1,8 +1,9 @@
 # Refactoring atools for Python 3.9
 
 The aim is to make the six commands easier to test and maintain while
-keeping existing job scripts working. All five phases are complete.
-Automated checks are in place. The separate proposals below remain open.
+keeping existing job scripts working. The five original phases and the
+automated checks are complete. The [coverage plan](#improve-test-coverage)
+and the separate proposals below remain open.
 Split a section into smaller changes when the fixes can be reviewed and
 reverted independently. Tick each item as it lands and link the relevant
 pull request beside it.
@@ -200,6 +201,71 @@ tools separate from runtime dependencies.
       commands and shared library. Both target Python 3.9. Use coverage.py
       to [identify untested lines](CONTRIBUTING.md#automated-checks)
       without setting a minimum percentage.
+
+## Improve test coverage
+
+At commit `1e117b9`, all 84 tests passed. The [CI coverage job](https://github.com/gjbex/atools/actions/runs/50624537222/job/156209422910)
+measured only the test process. A local Python 3.11 experiment also
+measured the commands launched by the [CLI tests](test/cli_test.py).
+This accounted for 51 of the 89 statements reported as missing in CI
+without adding any tests.
+
+| Scope | Statements covered | Branches covered |
+| --- | --- | --- |
+| CI test process | 637 of 726 (87.7%) | Not measured |
+| Local run including command subprocesses | 688 of 726 (94.8%) | 136 of 152 (89.5%) |
+
+### High priority
+
+- [ ] **1. Measure subprocesses and branches.** Enable branch coverage,
+      collect separate data files for child processes and map temporary
+      copies of `lib/` back to the checkout before combining results.
+      Keep coverage.py optional for local tests. As in the experiment,
+      run the command that tests `arange` without SQLite uninstrumented,
+      since coverage.py itself imports SQLite. Publish the HTML report
+      as a workflow artifact and keep the README badge reporting
+      statement coverage separately from branch coverage.
+- [ ] **2. Check task selection and recovery.** Test [arange](lib/arange.py)
+      with `--summary` alone, each listing flag and both flags together.
+      Check standalone `--list_completed`. For tasks 1 completed, 2 failed
+      and 3 pending, expect `3` by default and `2-3` with `--redo`. Verify
+      the counts and lists again after task 2 succeeds. Check that `-t`
+      intersects the IDs available in the shortest CSV input.
+- [ ] **3. Validate site configuration.** Add `test/config_test.py` with
+      temporary files missing `[global]`, a scheduler section or a required
+      option. Test empty values, unsupported shells and the legacy
+      `get_default_shell()` interface. Check `ConfigFileError`, the source
+      path in diagnostics and command exit status 51.
+- [ ] **4. Check per-node timing reports.** Exercise `aload --list_slaves`
+      with [multiple nodes](test/data/test_multinode.log), both output
+      formats, `--no_failed` and an empty selection. Verify ordering by
+      node and task ID. Add a regression test exposing the `count` header
+      above task IDs. Correct it to `task ID` in a separate change and
+      document the impact on scripts that read CSV headers.
+- [ ] **5. Protect reduction inputs.** Test [areduce](lib/areduce.py) with
+      either custom script missing, unmatched quotes in `--empty_args` or
+      `--reduce_args`, unknown placeholders and malformed file patterns.
+      Check that `--quiet` suppresses missing-file warnings and that a
+      failed initializer leaves all inputs intact even with `--rm_orig`.
+
+### Remaining checks and coverage targets
+
+- [ ] **6. Check diagnostics and shell output (medium priority).** Test
+      missing CSV files, logs and reducer executables, plus an `OSError`
+      without an error number. Verify exit codes, standard error and the
+      absence of tracebacks. Test unknown fields, unmatched braces and
+      invalid formats in `acreate` templates. Reject NULs and non-string
+      shell values. Verify that short or long CSV rows cause `aenv` to
+      emit no partial assignments.
+- [ ] **7. Check SQLite cleanup (low priority).** Simulate a failure in
+      `LogAnalyzer.init()` with `unittest.mock`. Verify that the connection
+      closes and the original exception propagates.
+- [ ] **8. Introduce CI thresholds (medium priority).** Once measurement
+      is reproducible and the new tests pass, evaluate separate minimums
+      of **98% statement coverage** and **95% branch coverage**. Check
+      each metric independently using the coverage JSON report. Retain
+      installation and shell tests because these Python metrics do not
+      establish that wrappers, generated jobs or schedulers work correctly.
 
 ## Decisions for separate proposals
 
