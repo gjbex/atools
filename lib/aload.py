@@ -22,9 +22,9 @@ def show_item_times(analyzer: LogAnalyzer, no_failed: bool,
 def show_slave_times(analyzer: LogAnalyzer, no_failed: bool,
                      csv_format: bool = False) -> None:
     """List task durations grouped by node."""
-    header = '{},{},{}' if csv_format else '{:>20}{:>10}{:>8}'
+    header = '{},{},{}' if csv_format else '{:>20}{:>9} {:>8}'
     record = '{},{},{}' if csv_format else '{:>20}{:10d}{:8d}'
-    print(header.format('slave ID', 'count', 'time (s)'))
+    print(header.format('slave ID', 'task ID', 'time (s)'))
     for row in analyzer.slave_times(no_failed):
         print(record.format(*row))
 

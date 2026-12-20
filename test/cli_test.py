@@ -269,6 +269,48 @@ class TestCommands(CommandTestCase):
         self.assertIn('config file error', result.stderr)
         self.assertFalse((self.work / 'sample.log100').exists())
 
+    def test_node_timings(self):
+        log = ROOT / 'test/data/test_multinode.log'
+        args = ['--log', log, '--list_slaves']
+        # Tasks 4 and 9 never finished. Task IDs sort numerically per node.
+        rows = [
+            ('r1i1n3', 1, 1),
+            ('r1i1n3', 3, 1),
+            ('r1i1n3', 5, 1),
+            ('r1i1n3', 7, 0),
+            ('r1i1n3', 8, 1),
+            ('r1i1n3', 10, 0),
+            ('r1i1n4', 2, 1),
+            ('r1i1n4', 6, 1),
+        ]
+        successful = [('r1i1n3', 7, 0), ('r1i1n3', 10, 0), ('r1i1n4', 6, 1)]
+        for flags, expected in [([], rows), (['--no_failed'], successful)]:
+            with self.subTest(flags=flags, report='text'):
+                report = self.output('aload', *args, *flags)
+                self.assertEqual(
+                    report, '            slave ID  task ID time (s)\n'
+                    + ''.join(f'{node:>20}{task:10d}{seconds:8d}\n'
+                              for node, task, seconds in expected)
+                )
+            with self.subTest(flags=flags, report='csv'):
+                report = self.output('aload', *args, *flags, '--csv')
+                self.assertEqual(
+                    report, 'slave ID,task ID,time (s)\n'
+                    + ''.join(f'{node},{task},{seconds}\n'
+                              for node, task, seconds in expected)
+                )
+
+    def test_node_timings_empty_selection(self):
+        (self.work / 'failed.log').write_text(
+            '1 started by node at 2025-01-01 10:00:00\n'
+            '1 failed by node at 2025-01-01 10:00:05: 1\n'
+        )
+        args = ['--log', 'failed.log', '--list_slaves', '--no_failed']
+        self.assertEqual(self.output('aload', *args),
+                         '            slave ID  task ID time (s)\n')
+        self.assertEqual(self.output('aload', *args, '--csv'),
+                         'slave ID,task ID,time (s)\n')
+
     def test_task_times(self):
         (self.work / 'tasks.log').write_text(
             '1 started by node1 at 2025-01-01 23:59:59\n'

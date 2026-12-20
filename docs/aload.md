@@ -33,10 +33,17 @@ by adding the `--list_tasks` flag, i.e.,
 $ aload  --log jobscript.slurm.log10493  --list_tasks
 ```
 
-Similarly, for raw data on the slaves, add the `--list_slaves` flag.
-If the output is to be imported in a software package, or parsed by a
-script, it can be more convenient to obtain it in CSV format by adding the
-`--csv` flag.
+Use `--list_slaves` to list one row per finished task, ordered by node
+and then by numeric task ID. Add `--no_failed` to include only successful
+tasks. If no tasks match, the report contains only the header.
+
+Both listing commands accept `--csv`. For example, the header for
+`aload --log jobscript.slurm.log10493 --list_slaves --csv` is
+`slave ID,task ID,time (s)`.
+
+Earlier versions labelled the second column of `--list_slaves` as
+`count`. Scripts that look up CSV columns by name should use `task ID`
+instead. The column order and data values are unchanged.
 
 Internally, `aload` uses an in-memory SQLite3 database for storing and
 analyzing the information.  This database can be made persistent by adding

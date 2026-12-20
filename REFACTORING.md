@@ -236,12 +236,12 @@ without adding any tests.
       source path in diagnostics and exit status 51 from `aenv`. They
       also cover shell overrides, the legacy `get_default_shell()` query
       and the Bash fallback when a site omits the shell setting.
-- [ ] **4. Check per-node timing reports.** Exercise `aload --list_slaves`
-      with [multiple nodes](test/data/test_multinode.log), both output
-      formats, `--no_failed` and an empty selection. Verify ordering by
-      node and task ID. Add a regression test exposing the `count` header
-      above task IDs. Correct it to `task ID` in a separate change and
-      document the impact on scripts that read CSV headers.
+- [x] **4. Check per-node timing reports.** The [CLI tests](test/cli_test.py)
+      check `aload --list_slaves` with [multiple nodes](test/data/test_multinode.log),
+      both output formats, `--no_failed` and an empty selection. They
+      verify durations and ordering by node and numeric task ID. Both
+      formats now label the second column `task ID`. The [aload guide](docs/aload.md)
+      explains the change for scripts that read CSV headers.
 - [ ] **5. Protect reduction inputs.** Test [areduce](lib/areduce.py) with
       either custom script missing, unmatched quotes in `--empty_args` or
       `--reduce_args`, unknown placeholders and malformed file patterns.
