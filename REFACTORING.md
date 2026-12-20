@@ -2,7 +2,7 @@
 
 The aim is to make the six commands easier to test and maintain while
 keeping existing job scripts working. All five phases are complete.
-Automated checks and the separate proposals below remain open.
+Automated checks are in place. The separate proposals below remain open.
 Split a section into smaller changes when the fixes can be reviewed and
 reverted independently. Tick each item as it lands and link the relevant
 pull request beside it.
@@ -190,15 +190,16 @@ cover logs supplied in either order and running `arange` without SQLite.
 
 ## Automated checks
 
-This work can start after step 1. Keep development tools separate from
-runtime dependencies.
+The [GitHub Actions workflow](.github/workflows/ci.yml) keeps development
+tools separate from runtime dependencies.
 
-- [ ] Run `unittest` in GitHub Actions on Python 3.9 through 3.15. Include
+- [x] Run `unittest` in GitHub Actions on Python 3.9 through 3.15. Include
       an installation check at the minimum version and a strict MkDocs build
       in the documentation environment.
-- [ ] Evaluate Ruff with a Python 3.9 target, mypy for annotated modules
-      and coverage.py to locate untested paths. Introduce checks gradually
-      so unrelated formatting changes stay out of functional patches.
+- [x] Check imports and common errors with Ruff and run mypy on the
+      commands and shared library. Both target Python 3.9. Use coverage.py
+      to [identify untested lines](CONTRIBUTING.md#automated-checks)
+      without setting a minimum percentage.
 
 ## Decisions for separate proposals
 

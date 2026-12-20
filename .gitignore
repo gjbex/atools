@@ -8,6 +8,11 @@ config.status
 config.log
 autom4te.cache/
 
+# Python development checks
+.coverage
+.mypy_cache/
+.ruff_cache/
+
 # mkdocs artifacts
 html_docs
 ~$atools.pptx

@@ -38,6 +38,33 @@ The tests read fixtures relative to `test/`. Add regression tests in a
 file matching `*_test.py` and small sample inputs in `test/data/`. For a
 bug fix, check that the test fails before the fix and passes afterwards.
 
+## Automated checks
+
+[GitHub Actions](.github/workflows/ci.yml) runs the source tests on Python
+3.9 through 3.15 on pushes and pull requests. It sets `ATOOLS_STRICT_TESTS=1`
+so known defects fail the run. The installation job uses Python 3.9 with
+both C shell variants installed. The strict documentation build uses the
+Python 3.11 environment described below.
+
+To reproduce the development checks, run these commands from the repository
+root in a separate Python 3.11 virtual environment.
+
+```bash
+python -m pip install -r requirements-ci.txt
+ruff check --isolated --target-version py39 --select E4,E7,E9,F,I lib/vsc lib/*.py
+mypy --python-version 3.9 lib/vsc lib/*.py
+(
+    cd test || exit 1
+    export PYTHONPATH=../lib ATOOLS_STRICT_TESTS=1
+    python -m coverage run --source=../lib -m unittest discover -p '*_test.py'
+    python -m coverage report --show-missing
+)
+```
+
+Coverage measures code executed in the test process. Lines exercised only
+by command subprocesses can appear as missing. Use the report to guide
+new tests. There is no minimum coverage percentage.
+
 ## Check an installation
 
 Use this extra check for changes to command wrappers, configuration or
