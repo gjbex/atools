@@ -217,14 +217,12 @@ without adding any tests.
 
 ### High priority
 
-- [ ] **1. Measure subprocesses and branches.** Enable branch coverage,
-      collect separate data files for child processes and map temporary
-      copies of `lib/` back to the checkout before combining results.
-      Keep coverage.py optional for local tests. As in the experiment,
-      run the command that tests `arange` without SQLite uninstrumented,
-      since coverage.py itself imports SQLite. Publish the HTML report
-      as a workflow artifact and keep the README badge reporting
-      statement coverage separately from branch coverage.
+- [x] **1. Measure subprocesses and branches.** The optional
+      [coverage runner](test/run_coverage.py) combines per-process data
+      and maps temporary copies of `lib/` back to the checkout. The command
+      testing `arange` without SQLite runs uninstrumented. CI publishes
+      [HTML and JSON reports](CONTRIBUTING.md#automated-checks) and keeps
+      the README badge based on statement coverage alone.
 - [ ] **2. Check task selection and recovery.** Test [arange](lib/arange.py)
       with `--summary` alone, each listing flag and both flags together.
       Check standalone `--list_completed`. For tasks 1 completed, 2 failed

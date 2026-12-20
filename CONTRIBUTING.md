@@ -54,20 +54,23 @@ root in a separate Python 3.11 virtual environment.
 python -m pip install -r requirements-ci.txt
 ruff check --isolated --target-version py39 --select E4,E7,E9,F,I lib/vsc lib/*.py
 mypy --python-version 3.9 lib/vsc lib/*.py
-(
-    cd test || exit 1
-    export PYTHONPATH=../lib ATOOLS_STRICT_TESTS=1
-    python -m coverage run --source=../lib -m unittest discover -p '*_test.py'
-    python -m coverage report --show-missing
-)
+ATOOLS_STRICT_TESTS=1 python test/run_coverage.py
 ```
 
-Coverage measures code executed in the test process. Lines exercised only
-by command subprocesses can appear as missing. Use the report to guide
-new tests. There is no minimum coverage percentage.
+The [coverage runner](test/run_coverage.py) combines data from the test
+process and commands launched from temporary copies of the source tree.
+It ignores `ATOOLS_TEST_PREFIX`. The command that checks whether `arange`
+works without SQLite runs without instrumentation because coverage.py
+imports SQLite. Ordinary unit tests do not require coverage.py.
+
+Open `htmlcov/index.html` locally or download and extract the
+`coverage-report` artifact from the GitHub Actions run. The HTML report
+and the terminal table combine statements and branches. The runner also
+prints each percentage separately and saves the counts in
+`htmlcov/coverage.json`. There is no minimum coverage percentage.
 
 After the coverage job succeeds on a push to `development`, a separate
-job publishes the rounded percentage to `coverage.json` on the
+job publishes the rounded statement percentage to `coverage.json` on the
 `coverage-badge` branch. It uses the built-in GitHub token and needs
 permission to create and update that branch. Shields.io reads this file
 for the README badge. Cached percentages may take a few minutes to refresh.

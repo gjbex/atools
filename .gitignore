@@ -10,6 +10,7 @@ autom4te.cache/
 
 # Python development checks
 .coverage
+/htmlcov/
 .mypy_cache/
 .ruff_cache/
 

@@ -35,7 +35,8 @@ class CommandTestCase(unittest.TestCase):
         conf = prefix / 'conf'
         conf.mkdir()
         (conf / 'atools_python.sh').write_text(
-            f'export PYTHON={shlex.quote(sys.executable)}\n'
+            'export PYTHON=${ATOOLS_COVERAGE_PYTHON:-'
+            + shlex.quote(sys.executable) + '}\n'
         )
         template = (ROOT / 'conf/atools.conf.m4').read_text()
         (conf / 'atools.conf').write_text(
@@ -55,6 +56,10 @@ class CommandTestCase(unittest.TestCase):
             'SLURM_JOB_NAME': 'sample',
             'SLURM_SUBMIT_DIR': str(self.work),
         }
+        if 'ATOOLS_COVERAGE_PYTHON' in os.environ:
+            self.env['ATOOLS_COVERAGE_PYTHON'] = os.environ[
+                'ATOOLS_COVERAGE_PYTHON'
+            ]
 
     def invoke(self, command, *args):
         return subprocess.run(
@@ -134,6 +139,8 @@ class TestCommands(CommandTestCase):
         self.assertIn('5-1', result.stderr)
 
     def test_arange_does_not_import_sqlite(self):
+        # coverage.py imports sqlite3 before arange gets a chance to run.
+        self.env.pop('ATOOLS_COVERAGE_PYTHON', None)
         # A fresh process prevents imports from earlier tests hiding a
         # dependency. The wrappers add the library ahead of PYTHONPATH.
         self.env['PYTHONPATH'] = str(self.work)

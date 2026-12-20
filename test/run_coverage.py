@@ -1,0 +1,70 @@
+"""Measure the test process and commands launched by the CLI tests."""
+
+import json
+import os
+import shlex
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from coverage import Coverage
+
+ROOT = Path(__file__).resolve().parents[1]
+LIB = ROOT / 'lib'
+REPORT = ROOT / 'htmlcov'
+
+
+def collect(work: Path) -> Coverage:
+    """Keep process data outside the temporary installs deleted by tests."""
+    data = work / '.coverage'
+    command = [
+        sys.executable, '-m', 'coverage', 'run', '--branch', '--parallel-mode',
+        f'--data-file={data}',
+    ]
+    # Each Bash wrapper passes its own copy of lib/command.py as argument 1.
+    launcher = work / 'python-coverage'
+    launcher.write_text(
+        '#!/bin/sh\n'
+        f'exec {shlex.join(command)} --source="${{1%/*}}" "$@"\n'
+    )
+    launcher.chmod(0o700)
+    env = os.environ.copy()
+    env.pop('ATOOLS_TEST_PREFIX', None)
+    env.update(PYTHONPATH=str(LIB), TMPDIR=str(work),
+               ATOOLS_COVERAGE_PYTHON=str(launcher))
+    subprocess.run(
+        [*command, f'--source={LIB}', '-m', 'unittest', 'discover',
+         '-p', '*_test.py'],
+        cwd=ROOT / 'test', env=env, check=True,
+    )
+    if len(list(work.glob('.coverage.*'))) < 2:
+        raise RuntimeError('No command subprocess coverage collected')
+
+    coverage = Coverage(data_file=str(data), branch=True, source=[str(LIB)])
+    coverage.set_option('paths', {'lib': [str(LIB), str(work / '*' / 'lib')]})
+    coverage.combine(strict=True)
+    return coverage
+
+
+def main() -> None:
+    with tempfile.TemporaryDirectory() as directory:
+        coverage = collect(Path(directory).resolve())
+        coverage.report(show_missing=True)
+        coverage.html_report(directory=str(REPORT))
+        report = REPORT / 'coverage.json'
+        coverage.json_report(outfile=str(report))
+        totals = json.loads(report.read_text())['totals']
+
+    # coverage.py's overall percentage includes branches. Keep the badge
+    # comparable to the original statement-only measurement.
+    statements = totals['covered_lines'] / totals['num_statements']
+    branches = totals['covered_branches'] / totals['num_branches']
+    print(f'Statements: {statements:.1%}   Branches: {branches:.1%}')
+    if 'GITHUB_OUTPUT' in os.environ:
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+            print(f'percent={round(100 * statements)}', file=output)
+
+
+if __name__ == '__main__':
+    main()
