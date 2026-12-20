@@ -1,10 +1,10 @@
 #!/usr/bin/env python
 
-from argparse import ArgumentParser
 import sys
+from argparse import ArgumentParser
 
-from vsc.atools.log_parser import InvalidLogEntryError
-from vsc.atools.work_analysis import DuplicateTaskError, LogAnalyzer
+from vsc.atools.log_analysis import LogAnalyzer
+from vsc.atools.utils import ArrayToolsError
 
 
 def show_item_times(analyzer, no_failed, csv_format=False):
@@ -81,21 +81,19 @@ if __name__ == '__main__':
     arg_parser.add_argument('--conf', help='configuration file')
     options = arg_parser.parse_args()
     try:
-        analyzer = LogAnalyzer(options.db)
-        for log_filename in options.log:
-            analyzer.parse(log_filename)
-        if options.list_tasks:
-            show_item_times(analyzer, options.no_failed, options.csv)
-        elif options.list_slaves:
-            show_slave_times(analyzer, options.no_failed, options.csv)
-        else:
-            show_item_stats(analyzer, options.no_failed)
-            show_slave_stats(analyzer, options.no_failed)
-    except IOError as error:
-        msg = '### IOError: {0}'.format(str(error))
-        sys.stderr.write(msg)
+        with LogAnalyzer(options.db) as analyzer:
+            for log_filename in options.log:
+                analyzer.parse(log_filename)
+            if options.list_tasks:
+                show_item_times(analyzer, options.no_failed, options.csv)
+            elif options.list_slaves:
+                show_slave_times(analyzer, options.no_failed, options.csv)
+            else:
+                show_item_stats(analyzer, options.no_failed)
+                show_slave_stats(analyzer, options.no_failed)
+    except OSError as error:
+        sys.stderr.write(f'### IOError: {error}')
         sys.exit(error.errno)
-    except (InvalidLogEntryError, DuplicateTaskError) as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
+    except ArrayToolsError as error:
+        sys.stderr.write(f'### error: {error}')
         sys.exit(error.errno)

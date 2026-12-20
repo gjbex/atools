@@ -1,12 +1,78 @@
 #!/usr/bin/env python
 
+from contextlib import redirect_stderr
+from dataclasses import FrozenInstanceError
 from datetime import datetime
-import math
+from io import StringIO
+from pathlib import Path
 import unittest
 
 
 class TestLogParser(unittest.TestCase):
     '''Test stuff implemented in vsc.atools.log_parser'''
+
+    def test_constructor_and_log_format(self):
+        from vsc.atools.log_parser import LogEvent
+
+        stamp = '2016-09-02 11:47:46'
+        event = LogEvent(stamp, 'started', '004', 'node-1')
+        self.assertEqual(event.item_id, '004')
+        self.assertEqual(str(event), f'004 started by node-1 at {stamp}')
+        failed = LogEvent(time_stamp=stamp, event_type='failed', item_id=4,
+                          slave_id='node-1', exit_status=17)
+        self.assertEqual(str(failed), f'4 failed by node-1 at {stamp}: 17')
+        self.assertEqual(failed.time_stamp, datetime(2016, 9, 2, 11, 47, 46))
+
+    def test_log_round_trip(self):
+        from vsc.atools.log_parser import LogEvent
+
+        for path in Path('data').glob('*.log'):
+            for line in path.read_text().splitlines():
+                with self.subTest(path=path, line=line):
+                    self.assertEqual(str(LogEvent.parse_str(line)), line)
+
+    def test_parse_file_sorts_stably(self):
+        from vsc.atools.log_parser import LogParser
+
+        lines = [
+            '2 completed by node at 2025-01-01 10:00:02',
+            '2 started by node at 2025-01-01 10:00:00',
+            '1 started by node at 2025-01-01 10:00:00',
+        ]
+        events = LogParser().parse_file(lines)
+        self.assertEqual([str(e) for e in events], lines[1:] + lines[:1])
+
+    def test_datetime_constructor_and_immutable_event(self):
+        from vsc.atools.log_parser import LogEvent
+
+        stamp = datetime(2016, 9, 2, 11, 47, 46)
+        event = LogEvent(stamp, 'completed', 4, 'node', 0)
+        self.assertEqual(event, LogEvent.parse_str(str(event)))
+        with self.assertRaises(FrozenInstanceError):
+            event.item_id = 9
+
+    def test_events_are_lazy_and_in_file_order(self):
+        from vsc.atools.log_parser import InvalidLogEntryError, LogParser
+
+        lines = iter(['2 completed by node at 2025-01-01 10:00:02',
+                      '1 started by node at 2025-01-01 10:00:00',
+                      'invalid'])
+        events = LogParser().iter_events(lines)
+        self.assertEqual(next(events).item_id, 2)
+        self.assertEqual(next(events).item_id, 1)
+        with self.assertRaises(InvalidLogEntryError):
+            next(events)
+
+    def test_ignore_invalid_keeps_valid_events(self):
+        from vsc.atools.log_parser import LogParser
+
+        lines = ['2 completed by node at bad-time',
+                 '1 started by node at 2025-01-01 10:00:00',
+                 '3 failed by node at 2025-01-01 10:00:00']
+        with redirect_stderr(StringIO()) as diagnostics:
+            events = LogParser().parse_file(lines, ignore_invalid=True)
+        self.assertEqual([event.item_id for event in events], [1])
+        self.assertEqual(diagnostics.getvalue().count('### warning:'), 2)
 
     def test_invalid_event(self):
         from vsc.atools.log_parser import LogEvent, InvalidLogEntryError

@@ -1,11 +1,12 @@
 #!/usr/bin/env python
 
-from argparse import ArgumentParser
 import os
 import sys
+from argparse import ArgumentParser
 
-from vsc.shell import get_shells, create_var_def, UnknownShellError
-from vsc.atools.config import get_default_shell, ConfigFileError
+from vsc.atools.config import get_default_shell
+from vsc.atools.utils import ArrayToolsError
+from vsc.shell import create_var_def, get_shells
 
 
 def parse_job_script(filename):
@@ -69,15 +70,9 @@ if __name__ == '__main__':
             for line in tmpl_file:
                 line = line.rstrip()
                 print(line.format(**substitutions))
-    except IOError as error:
-        msg = '### IOError: {0}'.format(str(error))
-        sys.stderr.write(msg)
+    except OSError as error:
+        sys.stderr.write(f'### IOError: {error}')
         sys.exit(error.errno)
-    except ConfigFileError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
-        sys.exit(error.errno)
-    except UnknownShellError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
+    except ArrayToolsError as error:
+        sys.stderr.write(f'### error: {error}')
         sys.exit(error.errno)

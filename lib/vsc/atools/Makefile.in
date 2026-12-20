@@ -180,6 +180,7 @@ PACKAGE_TARNAME = @PACKAGE_TARNAME@
 PACKAGE_URL = @PACKAGE_URL@
 PACKAGE_VERSION = @PACKAGE_VERSION@
 PATH_SEPARATOR = @PATH_SEPARATOR@
+PYTHON = @PYTHON@
 SET_MAKE = @SET_MAKE@
 SHELL = @SHELL@
 STRIP = @STRIP@
@@ -226,7 +227,7 @@ top_builddir = @top_builddir@
 top_srcdir = @top_srcdir@
 atoolslibdir = $(libdir)/vsc/atools
 dist_atoolslib_DATA = __init__.py config.py int_ranges.py log_parser.py \
-                      utils.py work_analysis.py
+                      log_analysis.py utils.py work_analysis.py
 
 all: all-am
 

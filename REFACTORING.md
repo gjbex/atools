@@ -1,8 +1,8 @@
 # Refactoring atools for Python 3.9
 
 The aim is to make the six commands easier to test and maintain while
-keeping existing job scripts working. The next step is **4. Modernize the
-shared library**. Each numbered section describes a pull request.
+keeping existing job scripts working. The next step is **5. Simplify the
+command implementations**. Each numbered section describes a pull request.
 Split a section into smaller changes when the fixes can be reviewed and
 reverted independently. Tick each item as it lands and link the relevant
 pull request beside it.
@@ -149,27 +149,27 @@ PYTHONPATH=lib taskset -c 2 python3 -B test/benchmark_ranges.py "$baseline" --re
 
 ## 4. Modernize the shared library
 
-- [ ] In [lib/vsc/atools](lib/vsc/atools/), introduce annotations on public
-      functions and simplify older idioms with f-strings, `super()`,
-      `enumerate()`, context managers and `pathlib` where helpful.
-      Keep mechanical edits separate from behaviour changes.
-- [ ] Consolidate application errors under `ArrayToolsError`. Preserve
-      error numbers, chain underlying exceptions and let each command
-      translate errors into diagnostics and exit codes.
-- [ ] Evaluate a frozen dataclass for [LogEvent](lib/vsc/atools/log_parser.py).
-      Separate timestamp parsing from event representation. Test existing
-      constructor calls and exact log serialization before changing either.
-- [ ] Give the result of `compute_items_todo()` named fields using
-      `NamedTuple`. Preserve the unpacking order `todo, completed, failed`.
-- [ ] Separate SQLite statistics from task selection. Keep the explicit
-      timestamp serialization and close connections reliably. Offer a
-      streaming event iterator for order-independent task selection while
-      preserving chronological order for existing sorted parser calls.
+- [x] Annotate public functions in [the shared library](lib/vsc/atools/)
+      and [shell helpers](lib/vsc/shell.py) using Python 3.9 syntax.
+- [x] Consolidate application errors under `ArrayToolsError`. Preserve error
+      numbers and chain underlying exceptions. Commands report diagnostics
+      on standard error and return the corresponding exit codes.
+- [x] Make [LogEvent](lib/vsc/atools/log_parser.py) a frozen dataclass.
+      The constructor accepts both legacy timestamp strings and `datetime`
+      objects. Tests check exact serialization against the log fixtures.
+- [x] Return [TaskStatus](lib/vsc/atools/work_analysis.py) from
+      `compute_items_todo()`. Named fields retain the original unpacking
+      order of `todo, completed, failed`.
+- [x] Separate [SQLite statistics](lib/vsc/atools/log_analysis.py) from
+      task selection. Use `with LogAnalyzer(...) as analyzer:` to close the
+      database on both success and failure. The original imports from
+      `work_analysis` still work.
 
-**Done when** existing callers still work, log entries round-trip exactly,
-and task selections and durations agree for out-of-order events, equal
-timestamps and multiple logs. Verify that `arange` can run without loading
-the SQLite analysis code.
+`arange` uses `LogParser.iter_events()` to process each open log in file
+order. It retains task ID sets without buffering and sorting the entire
+event history. `parse()` and `parse_file()` still return chronological
+lists, preserving input order for equal timestamps. Regression tests
+cover logs supplied in either order and running `arange` without SQLite.
 
 ## 5. Simplify the command implementations
 

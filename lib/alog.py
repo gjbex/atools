@@ -1,16 +1,16 @@
 #!/usr/bin/env python
 
-from argparse import ArgumentParser
 import fcntl
 import os
 import re
 import socket
 import sys
-import time
+from argparse import ArgumentParser
+from datetime import datetime
 
-from vsc.atools.config import get_var_config, ConfigFileError
+from vsc.atools.config import get_var_config
 from vsc.atools.log_parser import LogEvent
-from vsc.atools.utils import EnvVarError
+from vsc.atools.utils import ArrayToolsError, EnvVarError
 
 
 def get_log_name(var_names):
@@ -21,7 +21,7 @@ def get_log_name(var_names):
         job_id = os.environ[var_names['job_id_var']]
         submission_dir = os.environ[var_names['submission_dir']]
     except KeyError as error:
-        raise EnvVarError(error.args[0])
+        raise EnvVarError(error.args[0]) from error
     job_name = re.sub(r'-\d+$', '', job_name)
     job_id = re.sub(r'\[\d+\].*$', '', job_id)
     return '{0}/{1}.log{2}'.format(submission_dir, job_name, job_id)
@@ -32,21 +32,21 @@ def create_start_msg(var_names):
     try:
         work_item_id = os.environ[var_names['array_idx_var']]
     except KeyError as error:
-        raise EnvVarError(error.args[0])
+        raise EnvVarError(error.args[0]) from error
     hostname = socket.gethostname()
-    time_stamp = time.strftime(LogEvent.date_fmt, time.localtime())
+    time_stamp = datetime.now().replace(microsecond=0)
     event = LogEvent(time_stamp, 'started', work_item_id, hostname)
     return str(event)
 
 
 def create_end_msg(exit_code, var_names):
-    '''Create a work item start log entry'''
+    '''Create a work item end log entry'''
     try:
         work_item_id = os.environ[var_names['array_idx_var']]
     except KeyError as error:
-        raise EnvVarError(error.args[0])
+        raise EnvVarError(error.args[0]) from error
     hostname = socket.gethostname()
-    time_stamp = time.strftime(LogEvent.date_fmt, time.localtime())
+    time_stamp = datetime.now().replace(microsecond=0)
     if exit_code == 0:
         event_type = 'completed'
     else:
@@ -81,14 +81,9 @@ if __name__ == '__main__':
             log_file.write(msg + os.linesep)
             log_file.flush()
             fcntl.lockf(log_file, fcntl.LOCK_UN)
-    except EnvVarError as error:
-        sys.stderr.write('### error: {0}\n'.format(str(error)))
+    except OSError as error:
+        sys.stderr.write(f'### IOError: {error}')
         sys.exit(error.errno)
-    except IOError as error:
-        msg = '### IOError: {0}'.format(str(error))
-        sys.stderr.write(msg)
-        sys.exit(error.errno)
-    except ConfigFileError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
+    except ArrayToolsError as error:
+        print(f'### error: {error}', file=sys.stderr)
         sys.exit(error.errno)

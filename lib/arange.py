@@ -1,15 +1,11 @@
 #!/usr/bin/env python
 
-from argparse import ArgumentParser
 import sys
+from argparse import ArgumentParser
 
-from vsc.atools.int_ranges import (int_ranges2set, set2int_ranges,
-                                   InvalidRangeSpecError)
-from vsc.atools.log_parser import LogParser, InvalidLogEntryError
-from vsc.atools.work_analysis import (compute_items_todo,
-                                      MissingSourceError)
-from vsc.atools.utils import SnifferError
-
+from vsc.atools.int_ranges import set2int_ranges
+from vsc.atools.utils import ArrayToolsError
+from vsc.atools.work_analysis import compute_items_todo
 
 if __name__ == '__main__':
     arg_parser = ArgumentParser(description='Compute the array ID range')
@@ -38,41 +34,26 @@ if __name__ == '__main__':
         sys.stderr.write(msg)
         sys.exit(1)
     try:
-        todo, completed, failed = compute_items_todo(
+        status = compute_items_todo(
             options.data, options.t, options.log, must_redo=options.redo,
             sniff=options.sniff, no_sniffer=options.no_sniffer
         )
         if options.summary:
             print('Summary:')
-            print('  items completed: {0:d}'.format(len(completed)))
-            print('  items failed: {0:d}'.format(len(failed)))
-            print('  items to do: {0:d}'.format(len(todo)))
+            print(f'  items completed: {len(status.completed)}')
+            print(f'  items failed: {len(status.failed)}')
+            print(f'  items to do: {len(status.todo)}')
             if options.list_failed:
-                print('failed: {0}'.format(set2int_ranges(failed)))
+                print(f'failed: {set2int_ranges(status.failed)}')
             if options.list_completed:
-                print('completed: {0}'.format(set2int_ranges(completed)))
+                print(f'completed: {set2int_ranges(status.completed)}')
+        elif options.list_completed:
+            print(set2int_ranges(status.completed))
         else:
-            if options.list_completed:
-                print(set2int_ranges(completed))
-            else:
-                print(set2int_ranges(todo))
-    except IOError as error:
-        msg = '### IOError: {0}'.format(str(error))
-        sys.stderr.write(msg)
+            print(set2int_ranges(status.todo))
+    except OSError as error:
+        sys.stderr.write(f'### IOError: {error}')
         sys.exit(error.errno)
-    except InvalidRangeSpecError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
-        sys.exit(error.errno)
-    except MissingSourceError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
-        sys.exit(error.errno)
-    except InvalidLogEntryError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
-        sys.exit(error.errno)
-    except SnifferError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
+    except ArrayToolsError as error:
+        sys.stderr.write(f'### error: {error}')
         sys.exit(error.errno)

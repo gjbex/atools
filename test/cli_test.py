@@ -127,6 +127,51 @@ class TestCommands(CommandTestCase):
         self.assertEqual(result.stdout, '')
         self.assertIn('5-1', result.stderr)
 
+    def test_arange_does_not_import_sqlite(self):
+        # A fresh process prevents imports from earlier tests hiding a
+        # dependency. The wrappers add the library ahead of PYTHONPATH.
+        self.env['PYTHONPATH'] = str(self.work)
+        (self.work / 'sqlite3.py').write_text(
+            'raise ImportError("SQLite unavailable")\n'
+        )
+        log = ROOT / 'test/data/test.log'
+        self.assertEqual(self.output('arange', '-t', '1-10', '--log', log),
+                         '4,9\n')
+
+    def test_log_errors_reach_command_boundary(self):
+        for line, code in [
+            ('1 unknown by node at 2025-01-01 10:00:00', 31),
+            ('1 started by node at invalid-time', 32),
+            ('1 failed by node at 2025-01-01 10:00:00', 32),
+        ]:
+            (self.work / 'bad.log').write_text(line + '\n')
+            for args in [('aload',), ('arange', '-t', '1-2')]:
+                with self.subTest(line=line, command=args[0]):
+                    result = self.invoke(*args, '--log', 'bad.log')
+                    self.assertEqual(result.returncode, code, result.stderr)
+                    self.assertEqual(result.stdout, '')
+                    self.assertIn('### error:', result.stderr)
+                    self.assertNotIn('Traceback', result.stderr)
+
+    def test_application_exit_codes(self):
+        (self.work / 'params.csv').write_text('x,y\n1,2\n')
+        (self.work / 'empty.csv').touch()
+        cases = [
+            (21, 'aenv', '--data', 'params.csv', '--id', '2'),
+            (22, 'aenv', '--data', 'params.csv'),
+            (22, 'alog', '--state', 'start'),
+            (23, 'aenv', '--data', 'empty.csv', '--id', '1'),
+            (23, 'arange', '--data', 'empty.csv'),
+            (61, 'arange'),
+        ]
+        for code, *args in cases:
+            with self.subTest(args=args):
+                result = self.invoke(*args)
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertEqual(result.stdout, '')
+                self.assertIn('### error:', result.stderr)
+                self.assertNotIn('Traceback', result.stderr)
+
     def test_single_column(self):
         (self.work / 'files.csv').write_text('file\na.txt\nb.txt\n')
         args = ['--no_sniffer', '--data', 'files.csv']

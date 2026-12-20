@@ -1,18 +1,18 @@
 #!/usr/bin/env python
 
-from argparse import ArgumentParser
 import csv
 import os
 import sys
+from argparse import ArgumentParser
 
-from vsc.shell import (InvalidVariableError, UnknownShellError,
-                       create_var_defs, get_shells)
-from vsc.atools.config import (get_var_config, get_default_shell,
-                               ConfigFileError)
-from vsc.atools.utils import EnvVarError, EndOfFileError, SnifferError
-
-
-
+from vsc.atools.config import get_default_shell, get_var_config
+from vsc.atools.utils import (
+    ArrayToolsError,
+    EndOfFileError,
+    EnvVarError,
+    SnifferError,
+)
+from vsc.shell import InvalidVariableError, create_var_defs, get_shells
 
 if __name__ == '__main__':
     arg_parser = ArgumentParser(description='update environment with '
@@ -47,7 +47,7 @@ if __name__ == '__main__':
             try:
                 work_item_id = int(os.environ[var_names['array_idx_var']])
             except KeyError as error:
-                raise EnvVarError(error.args[0])
+                raise EnvVarError(error.args[0]) from error
             except ValueError:
                 arg_parser.error('scheduler task ID must be an integer')
         if work_item_id < 1:
@@ -63,19 +63,15 @@ if __name__ == '__main__':
                     sniff_bytes = csv_file.read(options.sniff)
                     try:
                         dialect = csv.Sniffer().sniff(sniff_bytes)
-                    except csv.Error as e:
-                        if 'not determine delimiter' in str(e):
-                            raise SnifferError(e)
-                        else:
-                            raise e
+                    except csv.Error as error:
+                        raise SnifferError(error) from error
                     csv_file.seek(0)
                     csv_reader = csv.DictReader(csv_file, fieldnames=None,
                                                 restkey='rest',
                                                 restval=None,
                                                 dialect=dialect)
                 row_nr = 0
-                for row in csv_reader:
-                    row_nr += 1
+                for row_nr, row in enumerate(csv_reader, start=1):
                     if row_nr == work_item_id:
                         assignments.append(create_var_defs(row, shell))
                         break
@@ -84,27 +80,9 @@ if __name__ == '__main__':
         print('\n'.join(assignments))
     except InvalidVariableError as error:
         arg_parser.error(str(error))
-    except IOError as error:
-        msg = '### IOError: {0}'.format(str(error))
-        sys.stderr.write(msg)
+    except OSError as error:
+        sys.stderr.write(f'### IOError: {error}')
         sys.exit(error.errno)
-    except EndOfFileError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
-        sys.exit(error.errno)
-    except EnvVarError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
-        sys.exit(error.errno)
-    except ConfigFileError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
-        sys.exit(error.errno)
-    except UnknownShellError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
-        sys.exit(error.errno)
-    except SnifferError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
+    except ArrayToolsError as error:
+        sys.stderr.write(f'### error: {error}')
         sys.exit(error.errno)

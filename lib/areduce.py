@@ -1,15 +1,14 @@
 #!/usr/bin/env python
 
-from argparse import ArgumentParser
 import os
 import shlex
 import subprocess
 import sys
+from argparse import ArgumentParser
 
-from vsc.atools.int_ranges import int_ranges2set, InvalidRangeSpecError
-from vsc.atools.config import (get_var_config, get_mode_config,
-                               ConfigFileError)
-
+from vsc.atools.config import get_mode_config, get_var_config
+from vsc.atools.int_ranges import int_ranges2set
+from vsc.atools.utils import ArrayToolsError
 
 if __name__ == '__main__':
     arg_parser = ArgumentParser(description='Reduce the output of multiple '
@@ -90,15 +89,9 @@ if __name__ == '__main__':
         msg = '### Subprocess error: {0}\n'.format(str(error))
         sys.stderr.write(msg)
         sys.exit(error.returncode)
-    except IOError as error:
-        msg = '### IOError: {0}'.format(str(error))
-        sys.stderr.write(msg)
+    except OSError as error:
+        sys.stderr.write(f'### IOError: {error}')
         sys.exit(error.errno)
-    except ConfigFileError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
-        sys.exit(error.errno)
-    except InvalidRangeSpecError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
+    except ArrayToolsError as error:
+        sys.stderr.write(f'### error: {error}')
         sys.exit(error.errno)
