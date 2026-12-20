@@ -121,6 +121,85 @@ class TestEntryPoints(unittest.TestCase):
                 self.assertIn(message, err.getvalue())
 
 
+class TestTaskSelection(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.work = Path(work.name)
+        first = self.work / 'first.log'
+        first.write_text(
+            '1 started by node at 2025-01-01 10:00:00\n'
+            '1 completed by node at 2025-01-01 10:00:01\n'
+            '2 started by node at 2025-01-01 10:00:02\n'
+            '2 failed by node at 2025-01-01 10:00:03: 1\n'
+        )
+        self.args = ['-t', '1-3', '--log', str(first)]
+
+    def assert_output(self, args, expected):
+        out, err = StringIO(), StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = arange.main(args)
+        self.assertEqual(code, 0, err.getvalue())
+        self.assertEqual(err.getvalue(), '')
+        self.assertEqual(out.getvalue(), expected)
+
+    def test_summary_lists(self):
+        summary = ('Summary:\n'
+                   '  items completed: 1\n'
+                   '  items failed: 1\n'
+                   '  items to do: 1\n')
+        for flags, listing in [
+            ([], ''),
+            (['--list_failed'], 'failed: 2\n'),
+            (['--list_completed'], 'completed: 1\n'),
+            (['--list_failed', '--list_completed'],
+             'failed: 2\ncompleted: 1\n'),
+        ]:
+            with self.subTest(flags=flags):
+                self.assert_output([*self.args, '--summary', *flags],
+                                   summary + listing)
+
+    def test_resume_before_retry(self):
+        self.assert_output(self.args, '3\n')
+        self.assert_output([*self.args, '--redo'], '2-3\n')
+        self.assert_output([*self.args, '--list_completed'], '1\n')
+        self.assert_output(
+            [*self.args, '--redo', '--summary', '--list_failed',
+             '--list_completed'],
+            'Summary:\n  items completed: 1\n  items failed: 1\n'
+            '  items to do: 2\nfailed: 2\ncompleted: 1\n',
+        )
+
+    def test_successful_retry_excludes_task_even_with_redo(self):
+        retry = self.work / 'retry.log'
+        retry.write_text(
+            '2 started by node at 2025-01-01 11:00:00\n'
+            '2 completed by node at 2025-01-01 11:00:01\n'
+        )
+        # --redo retains the historical failure in the report only.
+        for flags, count, failed in [([], 0, ''), (['--redo'], 1, '2')]:
+            with self.subTest(flags=flags):
+                args = [*self.args, str(retry), *flags]
+                self.assert_output(args, '3\n')
+                self.assert_output([*args, '--list_completed'], '1-2\n')
+                self.assert_output(
+                    [*args, '--summary', '--list_failed', '--list_completed'],
+                    'Summary:\n  items completed: 2\n'
+                    f'  items failed: {count}\n  items to do: 1\n'
+                    f'failed: {failed}\ncompleted: 1-2\n',
+                )
+
+    def test_range_intersects_shortest_csv_in_either_order(self):
+        short = self.work / 'short.csv'
+        short.write_text('x,y\n1,2\n3,4\n5,6\n7,8\n')
+        long = 'data/data.csv'
+        for files in [(long, str(short)), (str(short), long)]:
+            with self.subTest(files=files):
+                args = ['--data', *files, '-t']
+                self.assert_output([*args, '2,4-7'], '2,4\n')
+                self.assert_output([*args, '5-7'], '\n')
+
+
 class TestCsvInput(unittest.TestCase):
     def test_selection_stops_at_requested_record(self):
         class GuardedInput(StringIO):

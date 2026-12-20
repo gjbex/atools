@@ -223,12 +223,13 @@ without adding any tests.
       testing `arange` without SQLite runs uninstrumented. CI publishes
       [HTML and JSON reports](CONTRIBUTING.md#automated-checks) and keeps
       the README badge based on statement coverage alone.
-- [ ] **2. Check task selection and recovery.** Test [arange](lib/arange.py)
-      with `--summary` alone, each listing flag and both flags together.
-      Check standalone `--list_completed`. For tasks 1 completed, 2 failed
-      and 3 pending, expect `3` by default and `2-3` with `--redo`. Verify
-      the counts and lists again after task 2 succeeds. Check that `-t`
-      intersects the IDs available in the shortest CSV input.
+- [x] **2. Check task selection and recovery.** The [command tests](test/command_test.py)
+      cover all summary listing combinations and standalone `--list_completed`.
+      With task 1 completed, 2 failed and 3 pending, `arange` returns `3`
+      by default and `2-3` with `--redo`. After task 2 succeeds, both modes
+      return `3`. Only `--redo` still reports the earlier failure. The tests
+      also check that `-t` intersects the IDs available in the shortest CSV
+      input regardless of file order.
 - [ ] **3. Validate site configuration.** Add `test/config_test.py` with
       temporary files missing `[global]`, a scheduler section or a required
       option. Test empty values, unsupported shells and the legacy
