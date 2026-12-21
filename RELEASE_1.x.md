@@ -1,6 +1,6 @@
 # Implementation plan for the final atools 1.x release
 
-**Status: proposed.** The release should prevent jobs from running with
+**Status: phase 1 complete.** The release should prevent jobs from running with
 missing parameters, return application failures to the scheduler and
 protect scientific results when users repeat a reduction.
 
@@ -21,26 +21,25 @@ and [contributing guide](CONTRIBUTING.md) throughout.
 
 ## Phase 1. Make generated jobs report failures correctly
 
-**Release blocker.** In a simulated job, a missing CSV file produced an
+**Resolved.** Before the fix, a missing CSV file produced an
 error but the payload still ran and logged success. A payload consisting
 of `false` logged failure but returned zero to the scheduler.
 
-- [ ] Update [acreate](lib/acreate.py) and the [Bash template](tmpls/job_script.tmpl).
-      Check the exit status of `aenv` before applying assignments.
-      Bash's `source <(aenv ...)` hides the producer's exit status.
-      Abort on parameter loading, assignment or start logging failure.
-- [ ] Save the payload status before calling `alog --state end`. Pass
-      that status to the logger and return it to the scheduler. If only
-      end logging fails, return a nonzero status and diagnose the failure
-      on standard error. Preserve the application's code if both fail.
-- [ ] Update `test_job_and_retry` in the [CLI tests](test/cli_test.py),
-      which currently accepts a zero job status after a failed payload.
-      Cover multi-command payloads, explicit exits and Bash `set -e`.
-      Preserve the script author's choice of what constitutes success.
+- [x] [acreate](lib/acreate.py) checks `aenv` before applying assignments.
+      The [Bash template](tmpls/job_script.tmpl) stops before the payload
+      if parameter loading, any export or start logging fails.
+- [x] The generated job passes the payload status to `alog --state end`
+      and returns it to the scheduler. End logging errors go to standard
+      error and change a successful status to 1. Application failures
+      retain their own status even if logging also fails.
+- [x] The [CLI tests](test/cli_test.py) check the job status alongside
+      log events and recovery selections. They cover multi-command
+      payloads, explicit exits, Bash `set -e` and literal CSV values.
+      [Regenerate existing scripts](docs/acreate.md#job-failures) to
+      pick up the corrected template.
 
-Run the following checks with generated scripts using both source and
-installed wrappers. Use disposable logs and a marker file to establish
-whether the payload actually ran.
+The following checks passed with source and installed wrappers using
+disposable logs, payload markers and simulated scheduler variables.
 
 | Case | Payload runs | Log outcome | Job status |
 | --- | --- | --- | --- |
@@ -51,6 +50,13 @@ whether the payload actually ran.
 | End logging fails after success | Yes | No recorded end | Nonzero |
 | End logging fails after application failure 7 | Yes | No recorded end | 7 |
 | Explicit exit 9 before end logging | Yes | Unfinished | 9 |
+
+The initial regression run exposed nine failures against `7cb8ebe`.
+After the fixes, all 113 tests passed on Python 3.9.25, 3.11.16 and
+3.14.8 and against a temporary Python 3.9.25 installation. The installed
+`arange -t 1-3` printed `1-3`. The Python 3.11 coverage run measured
+726 of 726 statements and 152 of 152 branches. Ruff, mypy and the strict
+MkDocs build passed. Live Slurm verification remains in phase 4.
 
 ## Phase 2. Protect reduction inputs and outputs
 

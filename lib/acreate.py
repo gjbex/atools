@@ -14,7 +14,11 @@ from vsc.shell import create_var_def, get_shells
 
 def create_parser() -> ArgumentParser:
     """Define the acreate command line."""
-    parser = ArgumentParser(description='Add atools support to a job script')
+    parser = ArgumentParser(
+        description='Add atools support to a job script',
+        epilog='The bundled Bash template stops on setup errors and '
+               'preserves a failing application exit status.',
+    )
     parser.add_argument('--data', nargs='*', help='CSV files to use')
     parser.add_argument('--shell', choices=get_shells(),
                         help='override the configured shell')
@@ -48,7 +52,16 @@ def run(options: Namespace) -> int:
     if options.data:
         command = shlex.join(['aenv', *conf_args, '--shell', shell,
                               '--data', *options.data])
-        data_vals = f'\nsource <({command})'
+        # Check the producer separately. Stop on any failed export, even
+        # when followed by a valid one. Clear the scratch variable before
+        # exports so a CSV column of the same name survives.
+        data_vals = f'''_atools_exports=$({command}) || exit $?
+case $- in
+    *e*) eval 'unset _atools_exports;' "$_atools_exports" ;;
+    *)   set -e
+         eval 'unset _atools_exports;' "$_atools_exports"
+         set +e ;;
+esac'''
     substitutions = {
         'preamble': preamble,
         'set_path': set_path,

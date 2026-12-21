@@ -39,10 +39,16 @@ values for `alpha` and `beta` specific for the task.
 ```bash
 #!/usr/bin/env -S bash -l
 ...
-source <(aenv --data data.csv)
+set -e
+assignments=$(aenv --shell bash --data data.csv)
+eval "$assignments"
 Rscript bootstrap.R "$alpha" "$beta"
 ...
 ```
+
+Here `set -e` stops the script if parameter loading or an export fails.
+Only evaluate assignments from a trusted installation of `aenv`. Bash
+process substitution in `source <(aenv ...)` can hide a failed lookup.
 
 `aenv` will use the value of the task identifier to read the corresponding
 row in the `data.csv` CSV file, and export the variables `alpha` and `beta`

@@ -101,8 +101,7 @@ class TestCommands(CommandTestCase):
             self.assertEqual(result.stdout, expected_output)
 
         run_task(1, 'one 1\n', status=9)
-        # The generated script passes the payload's exit status to alog.
-        run_task(2, 'two 2\n')
+        run_task(2, 'two 2\n', status=1)
         run_task(3, 'three 3\n')
         entries = (self.work / 'sample.log100').read_text().splitlines()
         self.assertEqual([line.split(' by ')[0] for line in entries], [
@@ -119,6 +118,105 @@ class TestCommands(CommandTestCase):
         args.append('sample.log101')
         self.assertEqual(self.output('arange', *args), '1\n')
         self.assertEqual(self.output('arange', *args, '--redo'), '1\n')
+
+    def run_generated_job(self, payload, *args, task='1', job='100'):
+        (self.work / 'job.sh').write_text('#!/bin/bash\n' + payload + '\n')
+        script = self.output('acreate', 'job.sh', *args)
+        env = dict(self.env, SLURM_ARRAY_TASK_ID=task, SLURM_ARRAY_JOB_ID=job)
+        return subprocess.run(
+            ['bash'], input=script, cwd=self.work, env=env,
+            text=True, capture_output=True, timeout=15,
+        )
+
+    def test_job_stops_before_payload_on_invalid_parameters(self):
+        (self.work / 'valid.csv').write_text('x,y\n1,2\n')
+        (self.work / 'bad.csv').write_text('x,y\n1\n')
+        # UID is readonly in Bash. A later successful export must not
+        # hide its assignment error.
+        (self.work / 'readonly.csv').write_text('UID,y\n0,2\n')
+        for filename, task in [('missing.csv', '1'), ('bad.csv', '1'),
+                               ('valid.csv', '0'), ('readonly.csv', '1')]:
+            with self.subTest(filename=filename, task=task):
+                marker = f'ran-{filename}'
+                result = self.run_generated_job(
+                    f'touch {marker}', '--data', filename, task=task,
+                )
+                self.assertFalse((self.work / marker).exists())
+                self.assertFalse((self.work / 'sample.log100').exists())
+                self.assertNotEqual(result.returncode, 0)
+                self.assertTrue(result.stderr)
+                self.assertEqual(result.stdout, '')
+
+    def test_job_loads_literal_values_with_errexit(self):
+        value = '$(touch unexpected) `false` $HOME'
+        with (self.work / 'params.csv').open('w', newline='') as stream:
+            writer = csv.writer(stream)
+            writer.writerow(['_atools_exports', 'y'])
+            writer.writerow([value, '2'])
+        self.env['SHELLOPTS'] = 'errexit'
+        result = self.run_generated_job(
+            'echo "$_atools_exports"\nfalse\ntouch unreachable',
+            '--data', 'params.csv',
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stdout, value + '\n')
+        self.assertEqual(result.stderr, '')
+        self.assertFalse((self.work / 'unexpected').exists())
+        self.assertFalse((self.work / 'unreachable').exists())
+
+    def test_job_stops_if_start_logging_fails(self):
+        del self.env['SLURM_SUBMIT_DIR']
+        result = self.run_generated_job('touch ran')
+        self.assertFalse((self.work / 'ran').exists())
+        self.assertFalse((self.work / 'sample.log100').exists())
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('SLURM_SUBMIT_DIR', result.stderr)
+
+    def test_job_status_when_end_logging_fails(self):
+        for job, status in [('100', 0), ('101', 7)]:
+            with self.subTest(status=status):
+                result = self.run_generated_job(
+                    f'touch ran-{job}\nunset SLURM_SUBMIT_DIR\n'
+                    f'bash -c "exit {status}"', job=job,
+                )
+                self.assertTrue((self.work / f'ran-{job}').exists())
+                self.assertIn('SLURM_SUBMIT_DIR', result.stderr)
+                self.assertEqual(result.stdout, '')
+                if status:
+                    self.assertEqual(result.returncode, status)
+                else:
+                    self.assertNotEqual(result.returncode, 0)
+                path = self.work / f'sample.log{job}'
+                log = path.read_text().splitlines()
+                self.assertEqual(len(log), 1)
+                self.assertTrue(log[0].startswith('1 started by '))
+
+    def test_job_preserves_payload_control_flow(self):
+        (self.work / 'params.csv').write_text('x,y\n1,2\n')
+        for job, commands, status in [
+            ('100', 'false\ntrue', 0),
+            ('101', 'true\nbash -c "exit 7"', 7),
+            ('102', 'set -e\nbash -c "exit 7"\ntouch unreachable', 7),
+            ('103', 'set -e\nfalse || true', 0),
+        ]:
+            with self.subTest(commands=commands):
+                result = self.run_generated_job(
+                    f'touch ran-{job}\n{commands}', '--data', 'params.csv',
+                    job=job,
+                )
+                self.assertEqual(result.returncode, status, result.stderr)
+                self.assertEqual(result.stderr, '')
+                self.assertTrue((self.work / f'ran-{job}').exists())
+                self.assertFalse((self.work / 'unreachable').exists())
+                path = self.work / f'sample.log{job}'
+                log = path.read_text().splitlines()
+                self.assertEqual(len(log), 2)
+                self.assertTrue(log[0].startswith('1 started by '))
+                if status:
+                    self.assertTrue(log[1].startswith('1 failed by '))
+                    self.assertTrue(log[1].endswith(': 7'))
+                else:
+                    self.assertTrue(log[1].startswith('1 completed by '))
 
     def test_log_task_without_csv(self):
         self.env['SLURM_ARRAY_TASK_ID'] = '7'
