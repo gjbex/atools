@@ -1,9 +1,9 @@
 # Refactoring atools for Python 3.9
 
 The aim is to make the six commands easier to test and maintain while
-keeping existing job scripts working. The five original phases and the
-automated checks are complete. Only the [CI coverage thresholds](#ci-coverage-thresholds)
-and the separate proposals below remain open.
+keeping existing job scripts working. The five original phases, automated
+checks and coverage plan are complete. Only the [separate proposals](#decisions-for-separate-proposals)
+remain open.
 Split a section into smaller changes when the fixes can be reviewed and
 reverted independently. Tick each item as it lands and link the relevant
 pull request beside it.
@@ -199,8 +199,8 @@ tools separate from runtime dependencies.
       in the documentation environment.
 - [x] Check imports and common errors with Ruff and run mypy on the
       commands and shared library. Both target Python 3.9. Use coverage.py
-      to [identify untested lines](CONTRIBUTING.md#automated-checks)
-      without setting a minimum percentage.
+      to [identify untested lines](CONTRIBUTING.md#automated-checks) and
+      enforce the [coverage thresholds](#ci-coverage-thresholds).
 
 ## Improve test coverage
 
@@ -275,12 +275,18 @@ coverage.py 7.10.7 for both measurements, including command subprocesses.
 
 ### CI coverage thresholds
 
-- [ ] **8. Introduce CI thresholds (medium priority).** Once measurement
-      is reproducible and the new tests pass, evaluate separate minimums
-      of **98% statement coverage** and **95% branch coverage**. Check
-      each metric independently using the coverage JSON report. Retain
-      installation and shell tests because these Python metrics do not
-      establish that wrappers, generated jobs or schedulers work correctly.
+- [x] **8. Introduce CI thresholds.** The [coverage runner](test/run_coverage.py)
+      requires **98% statement coverage** and **95% branch coverage**.
+      It checks the exact counts in the JSON report independently and
+      reports both shortfalls if both checks fail. CI uploads the reports
+      even when a threshold is missed. Installation and shell tests remain
+      separate checks.
+
+The [threshold tests](test/coverage_test.py) cover equality at the limits,
+individual shortfalls hidden by rounding, simultaneous failures and
+missing branch measurements. All 108 tests passed locally on Python
+3.9.25, 3.11.16 and 3.14.8 with simulated scheduler variables. The Python
+3.11.16 run again covered all 726 statements and 152 branches.
 
 ## Decisions for separate proposals
 

@@ -83,10 +83,11 @@ jobs:
         run: ruff check --isolated --target-version py39 --select E4,E7,E9,F,I lib/vsc lib/*.py
       - name: Type check against Python 3.9
         run: mypy --python-version 3.9 lib/vsc lib/*.py
-      - name: Measure statement and branch coverage including subprocesses
+      - name: Enforce statement and branch coverage including subprocesses
         id: coverage
         run: python test/run_coverage.py
       - name: Upload HTML and JSON coverage reports
+        if: ${{ !cancelled() && hashFiles('htmlcov/coverage.json') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-report

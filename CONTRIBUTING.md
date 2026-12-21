@@ -67,7 +67,10 @@ Open `htmlcov/index.html` locally or download and extract the
 `coverage-report` artifact from the GitHub Actions run. The HTML report
 and the terminal table combine statements and branches. The runner also
 prints each percentage separately and saves the counts in
-`htmlcov/coverage.json`. There is no minimum coverage percentage.
+`htmlcov/coverage.json`. The runner requires at least **98% statement
+coverage** and **95% branch coverage**. It checks each metric independently
+using the exact counts in the JSON report. If either falls short, the
+runner exits with an error and CI uploads the reports for inspection.
 
 After the coverage job succeeds on a push to `development`, a separate
 job publishes the rounded statement percentage to `coverage.json` on the
