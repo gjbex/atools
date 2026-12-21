@@ -1,6 +1,7 @@
 """Exercise the atools command interfaces without a scheduler or configure."""
 
 import csv
+import errno
 import os
 import shlex
 import shutil
@@ -164,6 +165,43 @@ class TestCommands(CommandTestCase):
                     self.assertEqual(result.stdout, '')
                     self.assertIn('### error:', result.stderr)
                     self.assertNotIn('Traceback', result.stderr)
+
+    def test_missing_files_and_reducer_executables(self):
+        source = self.work / 'part-1'
+        source.write_text('keep me\n')
+        reduce_args = ('-t', '1', '--pattern', 'part-{t}', '--out', 'out',
+                       '--rm_orig')
+        cases = [
+            ('aenv', ('--id', '1', '--data', 'missing.csv'), 'missing.csv'),
+            ('arange', ('--data', 'missing.csv'), 'missing.csv'),
+            ('arange', ('-t', '1', '--log', 'missing.log'), 'missing.log'),
+            ('aload', ('--log', 'missing.log'), 'missing.log'),
+            ('areduce', (*reduce_args, '--empty', './missing-init',
+                         '--reduce', '/bin/true'), './missing-init'),
+            ('areduce', (*reduce_args, '--empty', '/bin/true',
+                         '--reduce', './missing-reduce'), './missing-reduce'),
+        ]
+        for command, args, missing in cases:
+            with self.subTest(command=command, missing=missing):
+                result = self.invoke(command, *args)
+                self.assertEqual(result.returncode, errno.ENOENT)
+                self.assertEqual(result.stdout, '')
+                self.assertIn('### IOError:', result.stderr)
+                self.assertIn(missing, result.stderr)
+                self.assertNotIn('Traceback', result.stderr)
+                self.assertEqual(source.read_text(), 'keep me\n')
+
+    def test_acreate_invalid_templates(self):
+        (self.work / 'job.sh').write_text('echo hello\n')
+        template = self.work / 'job.tmpl'
+        for field in ('{unknown}', '{payload', '{payload:d}', '{0}'):
+            with self.subTest(field=field):
+                template.write_text(field + '\n')
+                result = self.invoke('acreate', 'job.sh', '--tmpl', template)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, '')
+                self.assertIn('invalid job template:', result.stderr)
+                self.assertNotIn('Traceback', result.stderr)
 
     def test_application_exit_codes(self):
         (self.work / 'params.csv').write_text('x,y\n1,2\n')
@@ -455,6 +493,18 @@ class TestCommandRegressions(CommandTestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertEqual(result.stdout, '')
                 self.assertIn('task ID', result.stderr)
+
+    def test_aenv_malformed_rows_emit_no_partial_assignments(self):
+        (self.work / 'valid.csv').write_text('first\nok\n')
+        for row in ('one', 'one,two,three'):
+            with self.subTest(row=row):
+                (self.work / 'bad.csv').write_text(f'x,y\n{row}\n')
+                result = self.invoke('aenv', '--id', '1', '--no_sniffer',
+                                     '--data', 'valid.csv', 'bad.csv')
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, '')
+                self.assertIn('invalid value for', result.stderr)
+                self.assertNotIn('Traceback', result.stderr)
 
     def test_aenv_invalid_header_emits_no_partial_assignments(self):
         (self.work / 'good.csv').write_text('x,y\n1,2\n')

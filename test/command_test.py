@@ -45,6 +45,16 @@ class TestEntryPoints(unittest.TestCase):
                     self.assertEqual(command.main(['--invalid-option']), 2)
                 self.assertTrue(errors.getvalue())
 
+    def test_os_error_without_errno_returns_one(self):
+        with patch('aenv.read_row', side_effect=OSError('read failed')), \
+                redirect_stdout(StringIO()) as output, \
+                redirect_stderr(StringIO()) as errors:
+            status = aenv.main(['--conf', str(self.config), '--id', '1',
+                                '--data', str(self.data)])
+        self.assertEqual(status, 1)
+        self.assertEqual(output.getvalue(), '')
+        self.assertEqual(errors.getvalue(), '### IOError: read failed\n')
+
     def test_direct_runs_read_site_settings_once(self):
         job = self.work / 'job.sh'
         job.write_text('#!/bin/tcsh\necho hello\n')

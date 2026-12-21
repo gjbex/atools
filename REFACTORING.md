@@ -2,7 +2,7 @@
 
 The aim is to make the six commands easier to test and maintain while
 keeping existing job scripts working. The five original phases and the
-automated checks are complete. The [coverage plan](#improve-test-coverage)
+automated checks are complete. Only the [CI coverage thresholds](#ci-coverage-thresholds)
 and the separate proposals below remain open.
 Split a section into smaller changes when the fixes can be reviewed and
 reverted independently. Tick each item as it lands and link the relevant
@@ -249,18 +249,32 @@ without adding any tests.
       stops the reducer from running. With `--quiet`, missing files produce
       no warnings, but an entirely missing input set still causes an error.
 
-### Remaining checks and coverage targets
+### Diagnostics and cleanup
 
-- [ ] **6. Check diagnostics and shell output (medium priority).** Test
-      missing CSV files, logs and reducer executables, plus an `OSError`
-      without an error number. Verify exit codes, standard error and the
-      absence of tracebacks. Test unknown fields, unmatched braces and
-      invalid formats in `acreate` templates. Reject NULs and non-string
-      shell values. Verify that short or long CSV rows cause `aenv` to
-      emit no partial assignments.
-- [ ] **7. Check SQLite cleanup (low priority).** Simulate a failure in
-      `LogAnalyzer.init()` with `unittest.mock`. Verify that the connection
-      closes and the original exception propagates.
+- [x] **6. Check diagnostics and shell output.** The [CLI tests](test/cli_test.py)
+      check exit codes and diagnostics without tracebacks for missing CSV
+      files, logs, initializer and reducer executables, and invalid `acreate`
+      templates (unknown fields, unmatched braces and invalid formats).
+      Short and long CSV rows leave `aenv` output empty even after a valid
+      input file. The [command tests](test/command_test.py) check exit
+      status 1 for an `OSError` without an error number. The [shell tests](test/shell_test.py)
+      check that every formatter rejects NULs and non-string values.
+- [x] **7. Check SQLite cleanup.** The [analyzer test](test/work_analyzer_test.py)
+      simulates a failure in `LogAnalyzer.init()` and checks that the
+      in-memory SQLite connection closes and the same exception propagates.
+
+Local strict runs with simulated scheduler variables passed all 104 tests
+on Python 3.9.25, 3.11.16 and 3.14.8, including the C shell tests.
+The [coverage runner](test/run_coverage.py) used Python 3.11.16 and
+coverage.py 7.10.7 for both measurements, including command subprocesses.
+
+| Test suite | Statements covered | Branches covered |
+| --- | --- | --- |
+| Before items 6 and 7 (`bbd5fff`, 98 tests) | 717 of 726 (98.8%) | 151 of 152 (99.3%) |
+| After items 6 and 7 (104 tests) | 726 of 726 (100%) | 152 of 152 (100%) |
+
+### CI coverage thresholds
+
 - [ ] **8. Introduce CI thresholds (medium priority).** Once measurement
       is reproducible and the new tests pass, evaluate separate minimums
       of **98% statement coverage** and **95% branch coverage**. Check

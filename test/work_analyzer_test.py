@@ -69,6 +69,20 @@ class TestWorkAnalysis(unittest.TestCase):
         self.assertEqual(expected_failed, failed)
         self.assertEqual(expected_completed, completed)
 
+    def test_failed_initialization_closes_connection(self):
+        from vsc.atools.log_analysis import LogAnalyzer
+
+        connection = sqlite3.connect(':memory:')
+        self.addCleanup(connection.close)
+        failure = sqlite3.OperationalError('cannot create tables')
+        with patch.object(sqlite3, 'connect', return_value=connection), \
+                patch.object(LogAnalyzer, 'init', side_effect=failure), \
+                self.assertRaises(sqlite3.OperationalError) as raised:
+            LogAnalyzer()
+        self.assertIs(raised.exception, failure)
+        with self.assertRaises(sqlite3.ProgrammingError):
+            connection.execute('SELECT 1')
+
     def test_reset_clears_tasks_and_allows_reloading(self):
         from vsc.atools.work_analysis import LogAnalyzer
 
