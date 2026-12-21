@@ -235,18 +235,20 @@ cluster, job IDs and result above before ticking the phase 4 item.
 
 ### Candidate verification
 
-Tested `83f37fa` plus the phase 5 working changes under WSL. The archive
+Tested `e79e00a` plus the `--version` working changes under WSL. The archive
 was built with `make dist` from a clean temporary copy. Its SHA-256 was
-`c316c9eb9f2d7f7007e5ea41200f0a2d5891a940952a17844ddb73068b5b630a`.
+`d0451e1f5460588180c61f30ad815fb61e26cf63c8c1923593c4fc5b50aca159`.
 This identifies the tested build. Recheck the archive and record a new
 checksum if it is rebuilt for publication.
 
-* Before adding the six verifier tests, all 122 tests passed on each
-  of the seven Python versions in phase 4.
-  The Python 3.11 coverage run measured 772/772 statements and 171/172
-  branches. ShellCheck, Ruff, mypy and `git diff --check` passed.
+* All 129 tests passed on each of the seven Python versions in phase 4.
+  The Python 3.11 coverage run measured 785/786 statements and 172/174
+  branches. Ruff, mypy and `git diff --check` passed.
+* All six commands reported the version from `configure.ac`. In a
+  separate build, changing only `AC_INIT` and regenerating the build
+  files updated both `vsc.atools.__version__` and all six installed tools.
 * All three [distribution checks](test/check_distribution.py) passed
-  under Python 3.9.25, including 128 tests against the installed commands.
+  under Python 3.9.25, including 129 tests against the installed commands.
   The archived verifier matched the checkout byte for byte and generated
   a preview against the installed Slurm wrappers without submitting jobs.
   Four simulated scheduler configurations passed. Packaged Slurm and

@@ -68,6 +68,14 @@ The wrappers use the interpreter selected at installation. Users can
 choose modules and virtual environments for their applications without
 loading a Python module or activating a virtual environment for `atools`.
 
+All six commands accept `--version` without job arguments or scheduler
+variables. For example, check which release is on your `PATH` with
+
+```bash
+$ arange --version
+arange (atools) 1.6.0
+```
+
 ## Verify recovery on Slurm
 
 The source archive includes `test/verify_slurm.py`. Run it from the

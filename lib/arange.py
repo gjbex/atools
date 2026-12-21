@@ -4,7 +4,7 @@ from argparse import ArgumentParser, Namespace
 from collections.abc import Sequence
 from typing import Optional
 
-from vsc.atools.cli import add_config_option, add_csv_options, run_cli
+from vsc.atools.cli import add_common_options, add_csv_options, run_cli
 from vsc.atools.config import Configuration
 from vsc.atools.int_ranges import set2int_ranges
 from vsc.atools.utils import ArrayToolsError
@@ -27,7 +27,7 @@ def create_parser() -> ArgumentParser:
     parser.add_argument('--list_completed', action='store_true',
                         help='list completed tasks')
     add_csv_options(parser)
-    add_config_option(parser)
+    add_common_options(parser, 'arange')
     return parser
 
 

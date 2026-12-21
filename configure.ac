@@ -8,6 +8,7 @@ AC_CONFIG_FILES([
     lib/Makefile
     lib/vsc/Makefile
     lib/vsc/atools/Makefile
+    lib/vsc/atools/_version.py
     reduce/Makefile
     tmpls/Makefile
 ])

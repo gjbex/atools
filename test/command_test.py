@@ -14,6 +14,7 @@ import aload
 import alog
 import arange
 import areduce
+from vsc.atools import __version__
 from vsc.atools.data import count_rows, read_row
 
 COMMANDS = (acreate, aenv, aload, alog, arange, areduce)
@@ -41,6 +42,11 @@ class TestEntryPoints(unittest.TestCase):
                 with redirect_stdout(StringIO()) as output:
                     self.assertEqual(command.main(['--help']), 0)
                 self.assertIn('--conf', output.getvalue())
+                self.assertIn('--version', output.getvalue())
+                with redirect_stdout(StringIO()) as output:
+                    self.assertEqual(command.main(['--version']), 0)
+                self.assertEqual(output.getvalue(),
+                                 f'{command.__name__} (atools) {__version__}\n')
                 with redirect_stderr(StringIO()) as errors:
                     self.assertEqual(command.main(['--invalid-option']), 2)
                 self.assertTrue(errors.getvalue())

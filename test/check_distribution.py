@@ -34,6 +34,9 @@ class TestDistribution(unittest.TestCase):
         subprocess.run(['tar', '-xzf', ARCHIVE, '--strip-components=1'],
                        cwd=build, check=True)
         self.assertTrue((build / 'LICENSE').is_file())
+        package = build / 'lib/vsc/atools'
+        self.assertTrue((package / '_version.py.in').is_file())
+        self.assertFalse((package / '_version.py').exists())
         self.assertEqual((build / 'conf/atools.conf.m4').read_bytes(),
                          (ROOT / 'conf/atools.conf.m4').read_bytes())
         for generated in ('atools.conf', 'atools_python.sh'):
@@ -78,6 +81,9 @@ class TestDistribution(unittest.TestCase):
                     check=True,
                 )
                 subprocess.run(['make', 'install'], cwd=build, check=True)
+                generated = Path('lib/vsc/atools/_version.py')
+                self.assertEqual((prefix / generated).read_bytes(),
+                                 (build / generated).read_bytes())
                 template = (ROOT / 'conf/atools.conf.m4').read_text()
                 expected = (template.replace('BATCH_SYSTEM', scheduler)
                             .replace('MODE', 'text').replace('SHELL', 'bash'))

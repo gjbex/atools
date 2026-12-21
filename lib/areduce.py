@@ -12,7 +12,7 @@ from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import Optional
 
-from vsc.atools.cli import add_config_option, run_cli
+from vsc.atools.cli import add_common_options, run_cli
 from vsc.atools.config import REDUCE_DIR, Configuration
 from vsc.atools.int_ranges import int_ranges2set
 from vsc.atools.utils import ArrayToolsError
@@ -41,7 +41,7 @@ def create_parser() -> ArgumentParser:
                         help='remove inputs after the whole reduction succeeds')
     parser.add_argument('--quiet', action='store_true',
                         help='do not warn on missing output files')
-    add_config_option(parser)
+    add_common_options(parser, 'areduce')
     return parser
 
 

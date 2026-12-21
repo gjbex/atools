@@ -4,7 +4,7 @@ from argparse import ArgumentParser, Namespace
 from collections.abc import Sequence
 from typing import Optional
 
-from vsc.atools.cli import add_config_option, run_cli
+from vsc.atools.cli import add_common_options, run_cli
 from vsc.atools.config import Configuration
 from vsc.atools.log_analysis import LogAnalyzer
 
@@ -76,7 +76,7 @@ def create_parser() -> ArgumentParser:
     lists.add_argument('--list_slaves', action='store_true',
                        help='list finished tasks by node and task ID')
     parser.add_argument('--db', help='SQLite database file name')
-    add_config_option(parser)
+    add_common_options(parser, 'aload')
     return parser
 
 

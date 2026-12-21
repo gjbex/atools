@@ -2,6 +2,9 @@
 
 ## Release 1.6.0
 
+All six commands now support [`--version`](install.md#usage). Use it to
+compare the release on a login node with the one in a batch job.
+
 ### Upgrading from 1.5.2
 
 * **Check Python on login and compute nodes.** All six commands require

@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Optional
 
-from vsc.atools.cli import add_config_option, run_cli
+from vsc.atools.cli import add_common_options, run_cli
 from vsc.atools.config import BIN_DIR, DEFAULT_TEMPLATE, Configuration
 from vsc.atools.utils import ArrayToolsError, FilePath
 from vsc.shell import create_var_def, get_shells
@@ -26,7 +26,7 @@ def create_parser() -> ArgumentParser:
     parser.add_argument('--tmpl', type=Path, default=DEFAULT_TEMPLATE,
                         help='template file to use')
     parser.add_argument('job_script', type=Path, help='job script to use')
-    add_config_option(parser)
+    add_common_options(parser, 'acreate')
     return parser
 
 

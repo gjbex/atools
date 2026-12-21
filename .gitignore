@@ -7,6 +7,7 @@ Makefile
 config.status
 config.log
 autom4te.cache/
+/lib/vsc/atools/_version.py
 
 # Python development checks
 .coverage

@@ -31,6 +31,7 @@ class CommandTestCase(unittest.TestCase):
         for directory in ('bin', 'lib', 'reduce', 'tmpls'):
             shutil.copytree(ROOT / directory, prefix / directory,
                             ignore=shutil.ignore_patterns('__pycache__'))
+        shutil.copyfile(ROOT / 'configure.ac', prefix / 'configure.ac')
         cls.bin_dir = prefix / 'bin'
         conf = prefix / 'conf'
         conf.mkdir()
@@ -83,6 +84,9 @@ class TestWrappers(CommandTestCase):
             shutil.copytree(self.bin_dir.parent / directory,
                             self.prefix / directory,
                             ignore=shutil.ignore_patterns('__pycache__'))
+        if (self.bin_dir.parent / 'configure.ac').exists():
+            shutil.copyfile(self.bin_dir.parent / 'configure.ac',
+                            self.prefix / 'configure.ac')
         self.bin_dir = self.prefix / 'bin'
         self.config = self.prefix / 'conf/atools_python.sh'
         self.python = self.work / 'my python'
@@ -141,6 +145,19 @@ class TestWrappers(CommandTestCase):
 
 
 class TestCommands(CommandTestCase):
+    def test_version_without_arguments_or_scheduler(self):
+        version = subprocess.check_output(
+            [ROOT / 'configure', '--version'], text=True,
+        ).splitlines()[0].split()[-1]
+        for key in list(self.env):
+            if key.startswith('SLURM_'):
+                del self.env[key]
+        commands = ('acreate', 'aenv', 'aload', 'alog', 'arange', 'areduce')
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertEqual(self.output(command, '--version'),
+                                 f'{command} (atools) {version}\n')
+
     def test_job_and_retry(self):
         """Task 1 stops early, task 2 fails once and task 3 succeeds."""
         (self.work / 'params.csv').write_text(

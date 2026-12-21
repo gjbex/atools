@@ -2588,7 +2588,7 @@ END
 fi
 
 
-ac_config_files="$ac_config_files Makefile bin/Makefile conf/Makefile lib/Makefile lib/vsc/Makefile lib/vsc/atools/Makefile reduce/Makefile tmpls/Makefile"
+ac_config_files="$ac_config_files Makefile bin/Makefile conf/Makefile lib/Makefile lib/vsc/Makefile lib/vsc/atools/Makefile lib/vsc/atools/_version.py reduce/Makefile tmpls/Makefile"
 
 
 # set batch system option
@@ -3430,6 +3430,7 @@ do
     "lib/Makefile") CONFIG_FILES="$CONFIG_FILES lib/Makefile" ;;
     "lib/vsc/Makefile") CONFIG_FILES="$CONFIG_FILES lib/vsc/Makefile" ;;
     "lib/vsc/atools/Makefile") CONFIG_FILES="$CONFIG_FILES lib/vsc/atools/Makefile" ;;
+    "lib/vsc/atools/_version.py") CONFIG_FILES="$CONFIG_FILES lib/vsc/atools/_version.py" ;;
     "reduce/Makefile") CONFIG_FILES="$CONFIG_FILES reduce/Makefile" ;;
     "tmpls/Makefile") CONFIG_FILES="$CONFIG_FILES tmpls/Makefile" ;;
 

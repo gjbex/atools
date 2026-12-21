@@ -128,6 +128,14 @@ unrelated local settings out of your commit.
 
 ## Check the source distribution
 
+Set the release version only in `AC_INIT` in [configure.ac](configure.ac).
+Run `./autogen.sh` after changing it and commit the regenerated build
+files. Running `./configure` substitutes `@PACKAGE_VERSION@` in
+[`_version.py.in`](lib/vsc/atools/_version.py.in). The generated
+`_version.py` is installed with the package and ignored by Git.
+All six commands use `vsc.atools.__version__`. An unconfigured checkout
+reads the version from `configure.ac` so source tests still work.
+
 The Python 3.9 installation job builds and tests the distribution archive.
 In a clean disposable checkout with Python 3.9 on `PATH`, run
 

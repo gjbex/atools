@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Optional
 
-from vsc.atools.cli import UsageError, add_config_option, run_cli
+from vsc.atools.cli import UsageError, add_common_options, run_cli
 from vsc.atools.config import Configuration
 from vsc.atools.log_parser import LogEvent
 from vsc.atools.utils import EnvVarError
@@ -26,7 +26,7 @@ def create_parser() -> ArgumentParser:
                         help='record the start or end of a task')
     parser.add_argument('--exit', type=int,
                         help='task exit code (required for --state end)')
-    add_config_option(parser)
+    add_common_options(parser, 'alog')
     return parser
 
 

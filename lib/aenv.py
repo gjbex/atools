@@ -7,7 +7,7 @@ from typing import Optional
 
 from vsc.atools.cli import (
     UsageError,
-    add_config_option,
+    add_common_options,
     add_csv_options,
     run_cli,
 )
@@ -29,7 +29,7 @@ def create_parser() -> ArgumentParser:
     parser.add_argument('--shell', choices=get_shells(),
                         help='override the configured shell')
     add_csv_options(parser)
-    add_config_option(parser)
+    add_common_options(parser, 'aenv')
     return parser
 
 

@@ -94,7 +94,7 @@ am__configure_deps = $(am__aclocal_m4_deps) $(CONFIGURE_DEPENDENCIES) \
 DIST_COMMON = $(srcdir)/Makefile.am $(dist_atoolslib_DATA) \
 	$(am__DIST_COMMON)
 mkinstalldirs = $(install_sh) -d
-CONFIG_CLEAN_FILES =
+CONFIG_CLEAN_FILES = _version.py
 CONFIG_CLEAN_VPATH_FILES =
 AM_V_P = $(am__v_P_@AM_V@)
 am__v_P_ = $(am__v_P_@AM_DEFAULT_V@)
@@ -142,10 +142,11 @@ am__uninstall_files_from_dir = { \
     || { echo " ( cd '$$dir' && rm -f" $$files ")"; \
          $(am__cd) "$$dir" && rm -f $$files; }; \
   }
-am__installdirs = "$(DESTDIR)$(atoolslibdir)"
-DATA = $(dist_atoolslib_DATA)
+am__installdirs = "$(DESTDIR)$(atoolslibdir)" \
+	"$(DESTDIR)$(atoolslibdir)"
+DATA = $(dist_atoolslib_DATA) $(nodist_atoolslib_DATA)
 am__tagged_files = $(HEADERS) $(SOURCES) $(TAGS_FILES) $(LISP)
-am__DIST_COMMON = $(srcdir)/Makefile.in
+am__DIST_COMMON = $(srcdir)/Makefile.in $(srcdir)/_version.py.in
 DISTFILES = $(DIST_COMMON) $(DIST_SOURCES) $(TEXINFOS) $(EXTRA_DIST)
 ACLOCAL = @ACLOCAL@
 AMTAR = @AMTAR@
@@ -229,6 +230,7 @@ atoolslibdir = $(libdir)/vsc/atools
 dist_atoolslib_DATA = __init__.py cli.py config.py data.py int_ranges.py \
                       log_analysis.py log_parser.py utils.py work_analysis.py
 
+nodist_atoolslib_DATA = _version.py
 all: all-am
 
 .SUFFIXES:
@@ -261,6 +263,8 @@ $(top_srcdir)/configure:  $(am__configure_deps)
 $(ACLOCAL_M4):  $(am__aclocal_m4_deps)
 	cd $(top_builddir) && $(MAKE) $(AM_MAKEFLAGS) am--refresh
 $(am__aclocal_m4_deps):
+_version.py: $(top_builddir)/config.status $(srcdir)/_version.py.in
+	cd $(top_builddir) && $(SHELL) ./config.status $(subdir)/$@
 install-dist_atoolslibDATA: $(dist_atoolslib_DATA)
 	@$(NORMAL_INSTALL)
 	@list='$(dist_atoolslib_DATA)'; test -n "$(atoolslibdir)" || list=; \
@@ -280,6 +284,27 @@ install-dist_atoolslibDATA: $(dist_atoolslib_DATA)
 uninstall-dist_atoolslibDATA:
 	@$(NORMAL_UNINSTALL)
 	@list='$(dist_atoolslib_DATA)'; test -n "$(atoolslibdir)" || list=; \
+	files=`for p in $$list; do echo $$p; done | sed -e 's|^.*/||'`; \
+	dir='$(DESTDIR)$(atoolslibdir)'; $(am__uninstall_files_from_dir)
+install-nodist_atoolslibDATA: $(nodist_atoolslib_DATA)
+	@$(NORMAL_INSTALL)
+	@list='$(nodist_atoolslib_DATA)'; test -n "$(atoolslibdir)" || list=; \
+	if test -n "$$list"; then \
+	  echo " $(MKDIR_P) '$(DESTDIR)$(atoolslibdir)'"; \
+	  $(MKDIR_P) "$(DESTDIR)$(atoolslibdir)" || exit 1; \
+	fi; \
+	for p in $$list; do \
+	  if test -f "$$p"; then d=; else d="$(srcdir)/"; fi; \
+	  echo "$$d$$p"; \
+	done | $(am__base_list) | \
+	while read files; do \
+	  echo " $(INSTALL_DATA) $$files '$(DESTDIR)$(atoolslibdir)'"; \
+	  $(INSTALL_DATA) $$files "$(DESTDIR)$(atoolslibdir)" || exit $$?; \
+	done
+
+uninstall-nodist_atoolslibDATA:
+	@$(NORMAL_UNINSTALL)
+	@list='$(nodist_atoolslib_DATA)'; test -n "$(atoolslibdir)" || list=; \
 	files=`for p in $$list; do echo $$p; done | sed -e 's|^.*/||'`; \
 	dir='$(DESTDIR)$(atoolslibdir)'; $(am__uninstall_files_from_dir)
 tags TAGS:
@@ -325,7 +350,7 @@ check-am: all-am
 check: check-am
 all-am: Makefile $(DATA)
 installdirs:
-	for dir in "$(DESTDIR)$(atoolslibdir)"; do \
+	for dir in "$(DESTDIR)$(atoolslibdir)" "$(DESTDIR)$(atoolslibdir)"; do \
 	  test -z "$$dir" || $(MKDIR_P) "$$dir"; \
 	done
 install: install-am
@@ -378,7 +403,8 @@ info: info-am
 
 info-am:
 
-install-data-am: install-dist_atoolslibDATA
+install-data-am: install-dist_atoolslibDATA \
+	install-nodist_atoolslibDATA
 
 install-dvi: install-dvi-am
 
@@ -422,7 +448,8 @@ ps: ps-am
 
 ps-am:
 
-uninstall-am: uninstall-dist_atoolslibDATA
+uninstall-am: uninstall-dist_atoolslibDATA \
+	uninstall-nodist_atoolslibDATA
 
 .MAKE: install-am install-strip
 
@@ -432,11 +459,12 @@ uninstall-am: uninstall-dist_atoolslibDATA
 	install-data-am install-dist_atoolslibDATA install-dvi \
 	install-dvi-am install-exec install-exec-am install-html \
 	install-html-am install-info install-info-am install-man \
-	install-pdf install-pdf-am install-ps install-ps-am \
-	install-strip installcheck installcheck-am installdirs \
-	maintainer-clean maintainer-clean-generic mostlyclean \
-	mostlyclean-generic pdf pdf-am ps ps-am tags-am uninstall \
-	uninstall-am uninstall-dist_atoolslibDATA
+	install-nodist_atoolslibDATA install-pdf install-pdf-am \
+	install-ps install-ps-am install-strip installcheck \
+	installcheck-am installdirs maintainer-clean \
+	maintainer-clean-generic mostlyclean mostlyclean-generic pdf \
+	pdf-am ps ps-am tags-am uninstall uninstall-am \
+	uninstall-dist_atoolslibDATA uninstall-nodist_atoolslibDATA
 
 .PRECIOUS: Makefile
 

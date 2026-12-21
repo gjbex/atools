@@ -6,6 +6,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Optional
 
+from vsc.atools import __version__
 from vsc.atools.data import DEFAULT_SNIFF
 from vsc.atools.utils import ArrayToolsError
 
@@ -16,7 +17,10 @@ class UsageError(ArrayToolsError):
     errno = 2
 
 
-def add_config_option(parser: ArgumentParser) -> None:
+def add_common_options(parser: ArgumentParser, command: str) -> None:
+    """Expose the release and configuration options on every command."""
+    parser.add_argument('--version', action='version',
+                        version=f'{command} (atools) {__version__}')
     parser.add_argument('--conf', type=Path, help='configuration file')
 
 
@@ -34,7 +38,7 @@ def run_cli(parser: ArgumentParser, run: Callable[[Namespace], int],
     try:
         options = parser.parse_args(argv)
     except SystemExit as error:
-        # argparse handles both --help and invalid arguments by exiting.
+        # argparse exits for --help, --version and invalid arguments.
         return int(error.code or 0)
 
     try:
