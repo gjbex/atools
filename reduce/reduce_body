@@ -16,21 +16,12 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #
 
-# ensure that OpenBLAS doesn't blow up
-export OMP_NUM_THREADS=1
+script=$(readlink -f -- "$0") || exit 1
+prefix=${script%/*/*}
+# shellcheck source=lib/atools.sh
+source "$prefix/lib/atools.sh" || exit 1
 
-# determine true location of Bash script
-exec=$(readlink -f ${0})
-
-# determine directory of vsc-module-dependencies
-DIR=$( cd -P "$( dirname "${exec}" )" && pwd )
-
-# load the Python interpeter from the config file
-source "${DIR}/../conf/atools_python.sh"
-
-OUT_FILE=$1
-shift
-IN_FILE=$1
-shift
-
-"${PYTHON}" "${DIR}/reduce_body.py" "$@" < "${IN_FILE}" >> "${OUT_FILE}"
+output=$1
+input=$2
+shift 2 || exit 1
+exec "$PYTHON" "$prefix/reduce/reduce_body.py" "$@" < "$input" >> "$output"

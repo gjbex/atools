@@ -16,34 +16,8 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #
 
-# ensure that OpenBLAS doesn't blow up
-export OMP_NUM_THREADS=1
-
-# determine true location of Bash script
-exec=$(readlink -f ${0})
-
-# determine directory of vsc-module-dependencies
-if [ -z "${VSC_MODULE_DEPENDENCIES_DIR}" ]
-then
-    DIR=$( cd -P "$( dirname "${exec}" )" && pwd )
-    export VSC_MODULE_DEPENDENCIES_DIR="${DIR}/.."
-fi
-
-# load the Python interpeter from the config file
-source "${DIR}/../conf/atools_python.sh"
-
-# add scripts and lib directory to PYTHONPATH
-if [ -z "${VSC_MODULE_DEPENDENCIES_SCRIPTS_DIR}" ]
-then
-    VSC_MODULE_DEPENDENCIES_SCRIPTS_DIR="${VSC_MODULE_DEPENDENCIES_DIR}/lib"
-fi
-PYTHONPATH="${VSC_MODULE_DEPENDENCIES_SCRIPTS_DIR}:${PYTHONPATH}"
-
-if [ -z "${VSC_MODULE_DEPENDENCIES_LIB_DIR}" ]
-then
-    VSC_MODULE_DEPENDENCIES_LIB_DIR="${VSC_MODULE_DEPENDENCIES_DIR}/lib"
-fi
-PYTHONPATH="${VSC_MODULE_DEPENDENCIES_LIB_DIR}:${PYTHONPATH}"
-export PYTHONPATH
-
-${PYTHON} ${VSC_MODULE_DEPENDENCIES_SCRIPTS_DIR}/arange.py "$@"
+script=$(readlink -f -- "$0") || exit 1
+prefix=${script%/*/*}
+# shellcheck source=lib/atools.sh
+source "$prefix/lib/atools.sh" || exit 1
+run_atools arange.py "$@"

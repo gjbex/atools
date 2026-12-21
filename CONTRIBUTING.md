@@ -47,6 +47,18 @@ install both `csh` and `tcsh`. Local tests skip checks for missing shells.
 The installation job uses Python 3.9. The strict documentation build uses
 the Python 3.11 environment described below.
 
+The quality job installs ShellCheck from the Ubuntu repositories. Run
+the same check from the repository root in Bash with ShellCheck available.
+The `-x` option lets it follow the shared wrapper code in `lib/atools.sh`.
+The generated interpreter configuration is exercised by the installation
+tests. Neither ShellCheck nor the Python development tools are needed to
+run the installed commands.
+
+```bash
+shellcheck -x lib/atools.sh bin/a* test/run_tests.sh \
+    reduce/empty_* reduce/reduce_{body,csv,text}
+```
+
 To reproduce the development checks, run these commands from the repository
 root in a separate Python 3.11 virtual environment.
 
@@ -93,8 +105,10 @@ first. A temporary install prefix keeps the installed tools separate from
 your usual installation.
 
 ```bash
-prefix=$(mktemp -d) &&
-./configure --prefix="$prefix" &&
+work=$(mktemp -d) &&
+prefix="$work/atools install" &&
+ln -s "$(command -v python3)" "$work/test python" &&
+PYTHON="$work/test python" ./configure --prefix="$prefix" &&
 ./test/run_tests.sh &&
 make install &&
 ATOOLS_TEST_PREFIX="$prefix" ./test/run_tests.sh &&

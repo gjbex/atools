@@ -72,10 +72,10 @@ AS_CASE([$with_shell],
 AC_ARG_VAR([PYTHON], [Python 3.9 or later for the installed tools])
 AC_MSG_CHECKING([for Python 3.9 or later])
 check_python () {
-    python_path=$("[$]1" -c 'import sys
+    python_path=$("[$]1" -c 'import shlex, sys
 if sys.version_info < (3, 9):
     sys.exit(1)
-print(sys.executable)' 2>/dev/null) && test -n "$python_path"
+print(shlex.quote(sys.executable))' 2>/dev/null) && test -n "$python_path"
 }
 AS_IF([test -n "$PYTHON"], [
     check_python "$PYTHON" ||
@@ -85,7 +85,7 @@ AS_IF([test -n "$PYTHON"], [
         AC_MSG_ERROR([Python 3.9 or later is required. Set PYTHON to its path.])
 ])
 AC_MSG_RESULT([$python_path])
-echo "export PYTHON=\"${python_path}\"" > conf/atools_python.sh
+printf '%s\n' "export PYTHON=$python_path" > conf/atools_python.sh
 
 # create atools.conf
 AC_MSG_NOTICE([Creatign atools.conf...])

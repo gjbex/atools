@@ -2678,10 +2678,10 @@ esac
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for Python 3.9 or later" >&5
 printf %s "checking for Python 3.9 or later... " >&6; }
 check_python () {
-    python_path=$("$1" -c 'import sys
+    python_path=$("$1" -c 'import shlex, sys
 if sys.version_info < (3, 9):
     sys.exit(1)
-print(sys.executable)' 2>/dev/null) && test -n "$python_path"
+print(shlex.quote(sys.executable))' 2>/dev/null) && test -n "$python_path"
 }
 if test -n "$PYTHON"
 then :
@@ -2697,7 +2697,7 @@ else $as_nop
 fi
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $python_path" >&5
 printf "%s\n" "$python_path" >&6; }
-echo "export PYTHON=\"${python_path}\"" > conf/atools_python.sh
+printf '%s\n' "export PYTHON=$python_path" > conf/atools_python.sh
 
 # create atools.conf
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: Creatign atools.conf..." >&5

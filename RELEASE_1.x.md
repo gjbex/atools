@@ -1,6 +1,6 @@
 # Implementation plan for the final atools 1.x release
 
-**Status: phases 1 and 2 complete.** The release should prevent jobs from
+**Status: phases 1–3 complete.** The release should prevent jobs from
 running with missing parameters, return application failures to the
 scheduler and protect results when users repeat a reduction.
 
@@ -91,15 +91,30 @@ the strict MkDocs build passed.
 
 ## Phase 3. Harden wrappers and reduction scripts
 
-- [ ] Audit [command wrappers](bin/) and [reduction helpers](reduce/).
-      Quote executable names, paths and redirections, forward arguments
-      with `"$@"` and use `--` where supported. Fail clearly if the
-      configured interpreter or its configuration cannot be loaded.
-- [ ] Exercise spaces, quotes, wildcards, dollar signs and leading hyphens
-      in filenames. Check interpreter and installation paths containing
-      spaces where supported. Verify stdout, stderr and exit status.
-- [ ] Review ShellCheck findings and consider adding it to
-      [CI](.github/workflows/ci.yml). Keep it a development dependency.
+- [x] The six [command wrappers](bin/) and [body reducer](reduce/reduce_body)
+      resolve their own installation paths and use a [shared Bash
+      helper](lib/atools.sh) to validate the configured interpreter.
+      Missing or invalid settings fail before Python starts, even if the
+      environment supplies `PYTHON`. The wrappers quote paths, preserve
+      argument boundaries and propagate exit codes. Automake installs
+      only the named reduction scripts as executables.
+- [x] The [wrapper tests](test/cli_test.py) check stdout, stderr and exit
+      status, including a dependency directory override and missing or
+      broken configuration. All three reduction modes handle filenames
+      containing spaces, quotes, wildcards, dollar signs and leading
+      hyphens. The installation job uses spaces in both the interpreter
+      path and installation prefix.
+- [x] Resolved ShellCheck findings for unquoted expansions and dynamic
+      sourcing. The [CI quality job](.github/workflows/ci.yml) runs
+      [ShellCheck](CONTRIBUTING.md#automated-checks) on wrappers, helpers
+      and the test runner. Installed commands do not require ShellCheck.
+
+The new tests reproduced 17 failures against `b9154eb`. All 122 tests
+then passed with simulated scheduler variables on Python 3.9.25, 3.11.16
+and 3.14.8 and against a temporary Python 3.9.25 installation. The
+installed `arange -t 1-3` printed `1-3`. Python coverage remained at
+772 of 772 statements and 171 of 172 branches. ShellCheck 0.8.0,
+actionlint, Ruff, mypy and the strict MkDocs build passed locally.
 
 ## Phase 4. Verify compatibility, distribution and recovery
 

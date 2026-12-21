@@ -30,6 +30,13 @@ active during installation, run
 PYTHON=/usr/bin/python3 ./configure --prefix="$HOME/atools"
 ```
 
+Quote paths that contain spaces. Every wrapper reads the installation's
+`conf/atools_python.sh` and checks that the configured interpreter is
+executable. If the file is missing or the interpreter has moved, the
+command reports an error on standard error and exits without running
+the Python command. Reconfigure and reinstall with a working interpreter.
+Setting `PYTHON` in the job environment does not override this check.
+
 Slurm is the default scheduler. Use `./configure --with-batchsystem=SYSTEM`
 to select a batch system. The supported values for `SYSTEM` are
 

@@ -74,6 +74,72 @@ class CommandTestCase(unittest.TestCase):
         return result.stdout
 
 
+class TestWrappers(CommandTestCase):
+    def setUp(self):
+        super().setUp()
+        # Never change configuration in an installation under test.
+        self.prefix = self.work / 'installed tools'
+        for directory in ('bin', 'conf', 'lib', 'reduce', 'tmpls'):
+            shutil.copytree(self.bin_dir.parent / directory,
+                            self.prefix / directory,
+                            ignore=shutil.ignore_patterns('__pycache__'))
+        self.bin_dir = self.prefix / 'bin'
+        self.config = self.prefix / 'conf/atools_python.sh'
+        self.python = self.work / 'my python'
+        self.python.symlink_to(sys.executable)
+        self.config.write_text(f'export PYTHON={shlex.quote(str(self.python))}\n')
+
+    def test_commands_in_installation_with_spaces(self):
+        for name in ('acreate', 'aenv', 'aload', 'alog', 'arange', 'areduce'):
+            with self.subTest(command=name):
+                self.assertIn('usage:', self.output(name, '--help'))
+        self.env['VSC_MODULE_DEPENDENCIES_DIR'] = str(self.prefix)
+        self.assertEqual(self.output('arange', '-t', '3,1-2'), '1-3\n')
+        result = self.invoke('arange', '-t', '5-1')
+        self.assertEqual(result.returncode, 41)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('5-1', result.stderr)
+
+    def test_literal_names_in_all_reduction_modes(self):
+        pattern = """-part '$HOME' "x" *?[ab] {t}"""
+        source = self.work / pattern.format(t=1)
+        source.write_text('header\none\nend\n')
+        output = self.work / """-out '$HOME' "x" *?[ab]"""
+        for mode, extra, expected in [
+            ('text', [], source.read_text()),
+            ('csv', [], source.read_text()),
+            ('body', ['--reduce_args', '--h 1 --f 1'], 'one\n'),
+        ]:
+            with self.subTest(mode=mode):
+                stdout = self.output('areduce', '-t', '1', '--mode', mode,
+                                     f'--pattern={pattern}',
+                                     f'--out={output.name}', *extra)
+                self.assertEqual(stdout, '')
+                self.assertEqual(output.read_text(), expected)
+
+    def test_invalid_python_configuration(self):
+        self.env['PYTHON'] = sys.executable
+        (self.work / 'input').write_text('one\n')
+        helper = self.prefix / 'reduce/reduce_body'
+        for config, diagnostic in [
+            (None, 'atools_python.sh'),
+            ('return 1\n', 'atools_python.sh'),
+            ('# no interpreter\n', 'PYTHON'),
+            ('PYTHON=/missing/python\n', '/missing/python'),
+        ]:
+            if config is None:
+                self.config.unlink()
+            else:
+                self.config.write_text(config)
+            for command in [('arange', '-t', '1'), (helper, 'out', 'input')]:
+                with self.subTest(config=config, command=command):
+                    result = self.invoke(*command)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, '')
+                    self.assertIn(diagnostic, result.stderr)
+                    self.assertFalse((self.work / 'out').exists())
+
+
 class TestCommands(CommandTestCase):
     def test_job_and_retry(self):
         """Task 1 stops early, task 2 fails once and task 3 succeeds."""
