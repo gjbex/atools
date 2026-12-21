@@ -7,6 +7,13 @@ Makefile
 config.status
 config.log
 autom4te.cache/
+/lib/vsc/atools/_version.py
+
+# Python development checks
+.coverage
+/htmlcov/
+.mypy_cache/
+.ruff_cache/
 
 # mkdocs artifacts
 html_docs

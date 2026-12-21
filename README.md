@@ -1,6 +1,8 @@
 # atools
 
 [![Documentation Status](https://readthedocs.org/projects/atools/badge/?version=latest)](http://atools.readthedocs.io/en/latest/?badge=latest)
+[![CI](https://github.com/gjbex/atools/actions/workflows/ci.yml/badge.svg)](https://github.com/gjbex/atools/actions/workflows/ci.yml)
+[![Code coverage on development](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fgjbex%2Fatools%2Fcoverage-badge%2Fcoverage.json)](https://github.com/gjbex/atools/actions/workflows/ci.yml?query=branch%3Adevelopment)
 
 `atools` is intended to facilitate working with job arrays, a feature
 supported by a resource manager such as PBS torque, or a scheduler such
@@ -30,8 +32,10 @@ common tasks with minimal modification of job scripts.
 
 ## Documentation
 
-Full documentation is available on
-[Read the Docs](http://atools.readthedocs.io/en/latest/).
+For atools 1.6.0 use the [bundled guide](docs/index.md),
+[upgrade notes](docs/changes.md) and [examples](examples/README.md).
+The [latest online documentation](https://atools.readthedocs.io/en/latest/)
+can describe a newer version.
 
 
 ## Important note
@@ -45,8 +49,9 @@ cost by a large factor compared to using the
 
 ## Requirements
 
-`atools` requires at least Python 3.2, but only uses the standard
-library.
+`atools` requires Python 3.9 or later and uses only the standard library.
+With a suitable system Python on login and compute nodes, users need no
+additional Python module or virtual environment.
 
 Currently, PBS torque, Adaptive Computing Moab, SUN Grid Engine and
 Slurm workload manager are supported.  Slurm is the default, but
@@ -55,19 +60,21 @@ that can be change during installation.
 
 ## Installing
 
-After downloading and unpacking, simply run `configure` and `make`.  For
-details, see the [documentation](http://atools.readthedocs.io/en/latest/).
+From the unpacked source archive, follow the [installation guide](docs/install.md).
 
-
-## Planned features
-
-In no particular order...
-
-* Template based job script creation
-* Indexed data files for scaling to very large numbers of tasks.
+```bash
+./configure --prefix="$HOME/atools" && make install
+export PATH="$HOME/atools/bin:$PATH"
+arange -t 1-3
+```
 
 
 ## Contributors
+
+Before proposing a change or reviewing a pull request, please read the
+[design goals for contributors](docs/design_goals.md).
+See the [contributing guide](CONTRIBUTING.md) for reporting issues,
+running tests and submitting pull requests.
 
 * [Geert Jan Bex](mailto:geertjan.bex@uhasselt.be), Hasselt University/University
     of Leuven

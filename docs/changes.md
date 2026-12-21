@@ -1,5 +1,47 @@
 # Change log
 
+## Release 1.6.0
+
+All six commands now support [`--version`](install.md#usage). Use it to
+compare the release on a login node with the one in a batch job.
+
+### Upgrading from 1.5.2
+
+* **Check Python on login and compute nodes.** All six commands require
+  Python 3.9 or later and use the standard library. The [installer](install.md)
+  records the interpreter path and generates local settings from the
+  configuration template included in the archive.
+* **Regenerate Bash jobs.** The [template](acreate.md#job-failures)
+  stops on setup errors and returns application failures to the scheduler.
+  Review [dependent jobs](arange.md#dependencies-after-a-failure).
+  Existing generated scripts keep their old logic.
+* **Check CSV headers and IDs.** [aenv](aenv.md) requires valid shell
+  names and positive, one-based row IDs. Malformed rows produce no
+  partial assignments. Quotes, backslashes and dollar signs remain
+  literal. Perform intentional variable expansion in the job script.
+* **Allow space for a new result.** Built-in [reductions](areduce.md#repeating-a-reduction-safely)
+  replace results after success. Text and body modes no longer append to
+  old results. Overlapping inputs and outputs are rejected. With
+  `--rm_orig`, deletion starts only after the whole reduction succeeds.
+  Custom scripts still write directly to the requested output.
+* **Update CSV readers.** The second column of
+  `aload --list_slaves --csv` is now `task ID` instead of `count`.
+  The column order and values are unchanged.
+
+### Recovery and timing
+
+* [arange](arange.md) processes log events without sorting the entire
+  history, formats ranges in one pass after sorting IDs and runs without
+  SQLite. A success in any supplied log excludes the task even with
+  `--redo`. Keep the original data rows in the same order.
+* [aload](aload.md) reports empty timing selections clearly. It still
+  accepts only one start and one end per task ID in a database. A
+  duplicate rolls back that file and returns status 33. Analyse attempts
+  in separate databases. Use all relevant logs together for recovery.
+
+The 1.x log format and SQLite schema are unchanged. The source archive
+includes the matching user guides and examples for offline reference.
+
 ## Release 1.4.2
 * Workaround for data files that have only a single column.
 * Fixes in documentation and example.

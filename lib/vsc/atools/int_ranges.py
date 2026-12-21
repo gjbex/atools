@@ -1,62 +1,55 @@
 '''Module with utilities to deal with integer ranges such as 2,5-9'''
 
 import re
+from collections.abc import Iterable
 
 from vsc.atools.utils import ArrayToolsError
 
 
 class InvalidRangeSpecError(ArrayToolsError):
-    '''Exception to signal an invalid array ID range specification'''
+    """An invalid task ID or interval."""
 
-    def __init__(self, range_spec):
-        '''Constructor for the exception on the range specification'''
-        super(InvalidRangeSpecError, self).__init__()
-        self._range_spec = range_spec
-        self.errno = 41
+    errno = 41
 
-    def __str__(self):
-        msg = "range specification '{0}' is invalid"
-        return msg.format(self._range_spec)
+    def __init__(self, range_spec: str) -> None:
+        super().__init__(f"range specification '{range_spec}' is invalid")
 
 
-def int_ranges2set(ranges):
-    '''compute the set of array iDs encoded by a range string'''
+def int_ranges2set(ranges: str) -> set[int]:
+    """Expand comma-separated task IDs and inclusive intervals."""
     ids = set()
-    part_ranges = ranges.split(',')
-    for part_range in part_ranges:
-        if part_range.isdigit():
-            ids.add(int(part_range))
+    for part in ranges.split(','):
+        if part.isdecimal():
+            ids.add(int(part))
             continue
-        match = re.search(r'^(\d+)-(\d+)$', part_range)
+        match = re.fullmatch(r'(\d+)-(\d+)', part)
         if match:
-            lower = int(match.group(1))
-            upper = int(match.group(2))
+            lower, upper = map(int, match.groups())
             if lower <= upper:
-                for i in range(lower, upper + 1):
-                    ids.add(i)
+                ids.update(range(lower, upper + 1))
                 continue
-        raise InvalidRangeSpecError(part_range)
+        raise InvalidRangeSpecError(part)
     return ids
 
 
-def set2int_ranges(todo):
-    '''Compute the ranges of arrays IDs that are still to do'''
-    todo_list = sorted(todo)
+def _format_interval(first: int, last: int) -> str:
+    """Format an inclusive interval, shortening singletons to one ID."""
+    return f'{first:d}' if first == last else f'{first:d}-{last:d}'
+
+
+def set2int_ranges(todo: Iterable[int]) -> str:
+    """Format distinct task IDs as comma-separated, ascending ranges."""
+    items = iter(sorted(todo))
+    first = next(items, None)
+    if first is None:
+        return ''
+
+    previous = first
     ranges = []
-    if todo_list:
-        range_min = todo_list.pop(0)
-        previous = range_min
-        while todo_list:
-            item = todo_list.pop(0)
-            if previous + 1 != item:
-                if range_min != previous:
-                    ranges.append('{0:d}-{1:d}'.format(range_min, previous))
-                else:
-                    ranges.append('{0:d}'.format(range_min))
-                range_min = item
-            previous = item
-        if range_min != previous:
-            ranges.append('{0:d}-{1:d}'.format(range_min, previous))
-        else:
-            ranges.append('{0:d}'.format(range_min))
+    for item in items:
+        if item != previous + 1:
+            ranges.append(_format_interval(first, previous))
+            first = item
+        previous = item
+    ranges.append(_format_interval(first, previous))
     return ','.join(ranges)

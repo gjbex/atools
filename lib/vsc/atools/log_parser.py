@@ -1,134 +1,119 @@
-'''Module to parse logs geenrated by alog'''
+"""Parse and serialize alog events."""
 
-from datetime import datetime
-from operator import attrgetter
 import re
 import sys
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+from datetime import datetime
+from operator import attrgetter
+from pathlib import Path
+from typing import Optional, Union
 
-from vsc.atools.utils import ArrayToolsError
-
-
-class InvalidLogEventError(Exception):
-    '''Exception that signals a problem when creating a new alog event'''
-
-    def __init__(self, event_type):
-        super(InvalidLogEventError, self).__init__()
-        self._event_type = event_type
-        self.errno = 31
-
-    def __str__(self):
-        return "event type '{0}' is invalid".format(self._event_type)
+from vsc.atools.utils import ArrayToolsError, FilePath
 
 
-class InvalidLogEntryError(Exception):
-    '''Exception to signal that a log file entry is invalid'''
+class InvalidLogEventError(ArrayToolsError):
+    """Unknown event type."""
 
-    def __init__(self, log_line):
-        '''Constructor for the exception on the log entry'''
-        super(InvalidLogEntryError, self).__init__()
-        self._log_line = log_line
-        self.errno = 32
+    errno = 31
 
-    def __str__(self):
-        msg = "log line '{0}' is invalid"
-        return msg.format(self._log_line)
+    def __init__(self, event_type: str) -> None:
+        super().__init__(f"event type '{event_type}' is invalid")
 
 
-class LogEvent(object):
-    '''Class representing events in an alog log file'''
+class InvalidLogEntryError(ArrayToolsError):
+    """Malformed line in an alog file."""
 
-    event_types = ['started', 'completed', 'failed']
+    errno = 32
+
+    def __init__(self, log_line: str) -> None:
+        super().__init__(f"log line '{log_line}' is invalid")
+
+
+def _parse_timestamp(value: Union[str, datetime], date_fmt: str) -> datetime:
+    """Accept both legacy log text and timestamps supplied by alog."""
+    if isinstance(value, datetime):
+        return value
+    return datetime.strptime(value, date_fmt)
+
+
+@dataclass(frozen=True, init=False)
+class LogEvent:
+    """An immutable event with a parsed timestamp and the original task ID."""
+
+    time_stamp: datetime
+    type: str
+    item_id: Union[int, str]
+    slave_id: str
+    exit_status: Optional[int]
+
+    event_types = ('started', 'completed', 'failed')
     date_fmt = '%Y-%m-%d %H:%M:%S'
-    repr_re = re.compile(r'^(\d+) (\w+) by ([\w\.\-]+) at (.+?)(?::\s+(\d+))?$')
+    repr_re = re.compile(r'^(\d+) (\w+) by ([\w.-]+) at (.+?)(?::\s+(\d+))?$')
 
-    def __init__(self, time_stamp, event_type, item_id, slave_id,
-                 exit_status=None):
-        '''Constructor with event type, item number, slave ID, time stamp,
-        and, if applicable, exit status'''
-        if event_type not in LogEvent.event_types:
+    def __init__(self, time_stamp: Union[str, datetime], event_type: str,
+                 item_id: Union[int, str], slave_id: str,
+                 exit_status: Optional[int] = None) -> None:
+        # Keep the original event_type keyword and accept legacy timestamp
+        # strings while storing only datetime objects.
+        if event_type not in self.event_types:
             raise InvalidLogEventError(event_type)
-        self._type = event_type
-        self._item_id = item_id
-        self._slave_id = slave_id
-        self._time_stamp = datetime.strptime(time_stamp,
-                                             LogEvent.date_fmt)
-        self._exit = exit_status
+        stamp = _parse_timestamp(time_stamp, self.date_fmt)
+        object.__setattr__(self, 'time_stamp', stamp)
+        object.__setattr__(self, 'type', event_type)
+        object.__setattr__(self, 'item_id', item_id)
+        object.__setattr__(self, 'slave_id', slave_id)
+        object.__setattr__(self, 'exit_status', exit_status)
 
     @classmethod
-    def parse_str(cls, log_str):
-        '''Parse given log string, and retrun a list of events'''
-        match = cls.repr_re.match(log_str.rstrip())
-        if match:
-            event_type = match.group(2)
-            item_id = int(match.group(1))
-            slave_id = match.group(3)
-            time_stamp = match.group(4)
+    def parse_str(cls, log_str: str) -> 'LogEvent':
+        """Parse one record, including the exit status for a failed task."""
+        line = log_str.rstrip()
+        match = cls.repr_re.fullmatch(line)
+        if not match:
+            raise InvalidLogEntryError(line)
+        item_id, event_type, slave_id, stamp, status = match.groups()
+        if event_type == 'failed' and status is None:
+            raise InvalidLogEntryError(line)
+        try:
+            exit_status = 0 if event_type == 'completed' else None
             if event_type == 'failed':
-                exit_status = int(match.group(5))
-            elif event_type == 'completed':
-                exit_status = 0
-            else:
-                exit_status = None
-            return LogEvent(time_stamp, event_type, item_id, slave_id,
-                            exit_status)
-        else:
-            raise InvalidLogEntryError(log_str.rstrip())
+                exit_status = int(status)
+            return cls(stamp, event_type, int(item_id), slave_id, exit_status)
+        except ValueError as error:
+            raise InvalidLogEntryError(line) from error
 
-    @property
-    def type(self):
-        return self._type
-
-    @property
-    def item_id(self):
-        return self._item_id
-
-    @property
-    def slave_id(self):
-        return self._slave_id
-
-    @property
-    def time_stamp(self):
-        return self._time_stamp
-
-    @property
-    def exit_status(self):
-        return self._exit
-
-    def __str__(self):
-        time_stamp_str = self.time_stamp.strftime(LogEvent.date_fmt)
-        event_str = '{0} {1} by {2} at {3}'.format(self.item_id,
-                                                   self.type,
-                                                   self.slave_id,
-                                                   time_stamp_str)
+    def __str__(self) -> str:
+        stamp = self.time_stamp.strftime(self.date_fmt)
+        line = f'{self.item_id} {self.type} by {self.slave_id} at {stamp}'
         if self.type == 'failed':
-            event_str += ': {0:d}'.format(self.exit_status)
-        return event_str
+            line += f': {self.exit_status:d}'
+        return line
 
 
-class LogParser(object):
-    '''Class implementing a parser for alog files'''
+class LogParser:
+    """Read logs in file order or return a stable chronological list."""
 
-    def __init__(self):
-        '''alog parser constructor'''
-        pass
-
-    def parse_file(self, log_file, ignore_invalid=False):
-        '''Parse given log file, and retrun a list of events'''
-        events = []
+    def iter_events(self, log_file: Iterable[str],
+                    ignore_invalid: bool = False) -> Iterator[LogEvent]:
+        """Yield events in file order. The caller owns the input stream."""
         for line in log_file:
             try:
-                events.append(LogEvent.parse_str(line.rstrip()))
-            except InvalidLogEntryError as error:
-                if ignore_invalid:
-                    msg = '### warning: {0}\n'.format(str(error))
-                    sys.stderr.write(msg)
-                else:
-                    raise error
-        events.sort(key=attrgetter('time_stamp'))
-        return events
+                yield LogEvent.parse_str(line)
+            except (InvalidLogEntryError, InvalidLogEventError) as error:
+                if not ignore_invalid:
+                    raise
+                print(f'### warning: {error}', file=sys.stderr)
 
-    def parse(self, log_filename, ignore_invalid=False):
-        '''Parse given log file, and retrun a list of events'''
-        with open(log_filename, 'r') as log_file:
+    def parse_file(self, log_file: Iterable[str],
+                   ignore_invalid: bool = False) -> list[LogEvent]:
+        """Sort events by timestamp, preserving file order for ties."""
+        return sorted(self.iter_events(log_file, ignore_invalid),
+                      key=attrgetter('time_stamp'))
+
+    def parse(self, log_filename: FilePath,
+              ignore_invalid: bool = False) -> list[LogEvent]:
+        """Read a log file and return events in chronological order."""
+        with Path(log_filename).open() as log_file:
             return self.parse_file(log_file, ignore_invalid)
 

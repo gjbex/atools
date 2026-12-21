@@ -9,7 +9,7 @@ be
 
 * `PBS_ARRAYID` for PBS torque,
 * `MOAB_JOBARRAYINDEX` for Adaptive's Moab,
-* `SGE_TASKID` for SUN Grid Engine (SGE), and
+* `SGE_TASK_ID` for SUN Grid Engine (SGE), and
 * `SLURM_ARRAY_TASK_ID` for Slurm workload manager.
 
 Typically, this task identifier is then use to determine, e.g., the

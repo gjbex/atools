@@ -12,6 +12,15 @@ class TestShell(unittest.TestCase):
         expected_shells = set(['bash', 'sh', 'tcsh', 'csh'])
         self.assertEqual(expected_shells, set(get_shells()))
 
+    def test_invalid_shell_values(self):
+        from vsc.shell import InvalidVariableError, create_var_def, get_shells
+
+        for shell in get_shells():
+            for value in ('before\0after', None, ['extra'], 42):
+                with self.subTest(shell=shell, value=value):
+                    with self.assertRaises(InvalidVariableError):
+                        create_var_def('x', value, shell)
+
     def test_bash_var(self):
         from vsc.shell import create_bash_var_def
         expected_var_def = 'export a="b"'

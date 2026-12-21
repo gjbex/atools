@@ -1,101 +1,72 @@
 #!/usr/bin/env python
 
-from argparse import ArgumentParser
-import csv
 import os
-import sys
+from argparse import ArgumentParser, Namespace
+from collections.abc import Sequence
+from typing import Optional
 
-from vsc.shell import create_var_defs, get_shells, UnknownShellError
-from vsc.atools.config import (get_var_config, get_default_shell,
-                               ConfigFileError)
-from vsc.atools.utils import EnvVarError, EndOfFileError, SnifferError
+from vsc.atools.cli import (
+    UsageError,
+    add_common_options,
+    add_csv_options,
+    run_cli,
+)
+from vsc.atools.config import Configuration
+from vsc.atools.data import read_row
+from vsc.atools.utils import EnvVarError
+from vsc.shell import InvalidVariableError, create_var_defs, get_shells
 
 
+def create_parser() -> ArgumentParser:
+    """Define the aenv command line."""
+    parser = ArgumentParser(
+        description='Export task parameters from CSV',
+        epilog='Use shell variable names as headers. Values are quoted '
+               'literally. Check the exit status before using the output.',
+    )
+    parser.add_argument('--data', required=True, nargs='+', help='CSV files')
+    parser.add_argument('--id', type=int, help='one-based data row')
+    parser.add_argument('--shell', choices=get_shells(),
+                        help='override the configured shell')
+    add_csv_options(parser)
+    add_common_options(parser, 'aenv')
+    return parser
+
+
+def _task_id(config: Configuration, explicit: Optional[int]) -> int:
+    if explicit is None:
+        variable = config.array_index_variable
+        try:
+            explicit = int(os.environ[variable])
+        except KeyError as error:
+            raise EnvVarError(variable) from error
+        except ValueError as error:
+            raise UsageError('scheduler task ID must be an integer') from error
+    if explicit < 1:
+        raise UsageError('CSV task ID must be at least 1')
+    return explicit
+
+
+def run(options: Namespace) -> int:
+    """Validate all inputs before emitting any shell assignments."""
+    config = Configuration(options.conf)
+    shell = config.shell(options.shell)
+    task_id = _task_id(config, options.id)
+    assignments = []
+    for filename in options.data:
+        row = read_row(filename, task_id, options.sniff, options.no_sniffer)
+        try:
+            assignments.append(create_var_defs(row, shell))
+        except InvalidVariableError as error:
+            raise UsageError(str(error)) from error
+    print('\n'.join(assignments))
+    return 0
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    """Export the parameters for one task."""
+    return run_cli(create_parser(), run, argv)
 
 
 if __name__ == '__main__':
-    arg_parser = ArgumentParser(description='update environment with '
-                                            'variables with values taken '
-                                            'from a CSV file')
-    arg_parser.add_argument('--data', required=True, nargs='+',
-                            help='CSV files to use')
-    arg_parser.add_argument('--id', type=int,
-                            help='line to use from CSV file')
-    arg_parser.add_argument('--shell', choices=get_shells(),
-                            help='shell to generate defintions for')
-    arg_parser.add_argument('--sniff', type=int, default=1024,
-                            help='number of bytes to sniff for CSV dialect')
-    arg_parser.add_argument('--no_sniffer', action='store_true',
-                            help='do not use the sniffer for CSV dialect')
-    arg_parser.add_argument('--conf', help='configuration file')
-    options = arg_parser.parse_args()
-    if options.conf:
-        conf_filename = options.conf
-    else:
-        conf_filename = os.path.join(os.path.dirname(__file__),
-                                     '..', 'conf', 'atools.conf')
-    try:
-        if options.shell:
-            shell = options.shell
-        else:
-            shell = get_default_shell(conf_filename)
-        var_names = get_var_config(conf_filename)
-        if options.id:
-            work_item_id = options.id
-        else:
-            try:
-                work_item_id = int(os.environ[var_names['array_idx_var']])
-            except KeyError as error:
-                raise EnvVarError(error.args[0])
-        for filename in options.data:
-            with open(filename, 'r') as csv_file:
-                if options.no_sniffer:
-                    csv_reader = csv.DictReader(csv_file, fieldnames=None,
-                                                restkey='rest',
-                                                restval=None)
-                else:
-                    sniff_bytes = csv_file.read(options.sniff)
-                    try:
-                        dialect = csv.Sniffer().sniff(sniff_bytes)
-                    except csv.Error as e:
-                        if 'not determine delimiter' in str(e):
-                            raise SnifferError(e)
-                        else:
-                            raise e
-                    csv_file.seek(0)
-                    csv_reader = csv.DictReader(csv_file, fieldnames=None,
-                                                restkey='rest',
-                                                restval=None,
-                                                dialect=dialect)
-                row_nr = 0
-                for row in csv_reader:
-                    row_nr += 1
-                    if row_nr == work_item_id:
-                        print(create_var_defs(row, shell))
-                        break
-                else:
-                    raise EndOfFileError(work_item_id, row_nr)
-    except IOError as error:
-        msg = '### IOError: {0}'.format(str(error))
-        sys.stderr.write(msg)
-        sys.exit(error.errno)
-    except EndOfFileError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
-        sys.exit(error.errno)
-    except EnvVarError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
-        sys.exit(error.errno)
-    except ConfigFileError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
-        sys.exit(error.errno)
-    except UnknownShellError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
-        sys.exit(error.errno)
-    except SnifferError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
-        sys.exit(error.errno)
+    raise SystemExit(main())

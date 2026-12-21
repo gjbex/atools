@@ -3,13 +3,27 @@
 # set PATH to use atools
 {set_path}
 
-# initialilze data values
+# Initialize data values before recording a start.
 {data_vals}
 
-# start logging
-alog --state start
+{alog} --state start || exit $?
+
+_atools_finish() {{
+    trap - ERR
+    if ! {alog} --state end --exit "$1"; then
+        echo "atools: could not log task end" >&2
+        if [ "$1" -eq 0 ]; then
+            exit 1
+        fi
+    fi
+    exit "$1"
+}}
+
+# Inherit the ERR trap in functions where errexit can skip the final check.
+# Leave explicit exits unfinished and let the parent log subshell failures.
+set -E
+trap 'case $-:$BASH_SUBSHELL in *e*:0) _atools_finish "$?" ;; esac' ERR
 
 {payload}
 
-# end logging
-alog --state end  --exit $?
+_atools_finish "$?"

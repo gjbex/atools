@@ -1,15 +1,9 @@
 #!/bin/bash
 
-# determine true location of Bash script
-exec=$(readlink -f ${0})
-
-# determine directory of vsc-module-dependencies
-DIR=$( cd -P "$( dirname "${exec}" )" && pwd )
-
-echo $DIR
-
-source ${DIR}/../conf/atools_python.sh
-export PYTHONPATH="${DIR}/../lib:${PYTHONPATH}"
-
-cd  "${DIR}"
-${PYTHON} -m unittest discover -p '*_test.py'
+script=$(readlink -f -- "$0") || exit 1
+prefix=${script%/*/*}
+# shellcheck source=lib/atools.sh
+source "$prefix/lib/atools.sh" || exit 1
+export PYTHONPATH="$prefix/lib${PYTHONPATH:+:$PYTHONPATH}"
+cd -- "$prefix/test" || exit 1
+exec "$PYTHON" -m unittest discover -v -p '*_test.py'

@@ -1,84 +1,90 @@
 #!/usr/bin/env python
 
-from argparse import ArgumentParser
-import sys
+from argparse import ArgumentParser, Namespace
+from collections.abc import Sequence
+from typing import Optional
 
-from vsc.atools.log_parser import InvalidLogEntryError
-from vsc.atools.work_analysis import LogAnalyzer
+from vsc.atools.cli import add_common_options, run_cli
+from vsc.atools.config import Configuration
+from vsc.atools.log_analysis import LogAnalyzer
 
 
-def show_item_times(analyzer, no_failed, csv_format=False):
-    field_names = ('task ID', 'slave ID', 'time (s)')
-    if csv_format:
-        print('{0},{1},{2}'.format(*field_names))
-    else:
-        print('{0:>8s}{1:>20s}{2:>10s}'.format(*field_names))
+def show_item_times(analyzer: LogAnalyzer, no_failed: bool,
+                    csv_format: bool = False) -> None:
+    """List task durations in task order."""
+    header = '{},{},{}' if csv_format else '{:>8}{:>20}{:>10}'
+    record = '{},{},{}' if csv_format else '{:8d}{:>20}{:10d}'
+    print(header.format('task ID', 'slave ID', 'time (s)'))
     for row in analyzer.item_times(no_failed):
-        if csv_format:
-            print('{0:d},{1},{2:d}'.format(*row))
-        else:
-            print('{0:8d}{1:>20s}{2:10d}'.format(*row))
+        print(record.format(*row))
 
 
-def show_slave_times(analyzer, no_failed, csv_format=False):
-    field_names = ('slave ID', 'count', 'time (s)')
-    if csv_format:
-        print('{0},{1},{2}'.format(*field_names))
-    else:
-        print('{0:>20s}{1:>10s}{2:>8s}'.format(*field_names))
+def show_slave_times(analyzer: LogAnalyzer, no_failed: bool,
+                     csv_format: bool = False) -> None:
+    """List task durations grouped by node."""
+    header = '{},{},{}' if csv_format else '{:>20}{:>9} {:>8}'
+    record = '{},{},{}' if csv_format else '{:>20}{:10d}{:8d}'
+    print(header.format('slave ID', 'task ID', 'time (s)'))
     for row in analyzer.slave_times(no_failed):
-        if csv_format:
-            print('{0},{1:d},{2:d}'.format(*row))
-        else:
-            print('{0:>20s}{1:10d}{2:8d}'.format(*row))
+        print(record.format(*row))
 
-def show_item_stats(analyzer, no_failed):
-    results = analyzer.item_stats(no_failed)
-    fmt_str = (
-        '\tnr. tasks:     {0:d}\n'
-        '\tavg. time (s): {1:.2f}\n'
-        '\tmin. time (s): {2:d}\n'
-        '\tmax. time (s): {3:d}\n'
-        '\ttot. time (s): {4:d}'
-    )
+
+def _print_stats(values: tuple, indent: str, padding: int) -> None:
+    """Keep the original column alignment in both summary formats."""
+    count, average, minimum, maximum, total = values
+    print(f'{indent}nr. tasks:{" " * padding}{count}')
+    print(f'{indent}avg. time (s): {average:.2f}')
+    print(f'{indent}min. time (s): {minimum}')
+    print(f'{indent}max. time (s): {maximum}')
+    print(f'{indent}tot. time (s): {total}')
+
+
+def show_item_stats(analyzer: LogAnalyzer, no_failed: bool) -> None:
+    """Summarize all selected tasks."""
+    stats = analyzer.item_stats(no_failed)
+    if stats[0] == 0:
+        print('No finished tasks match the selection.')
+        return
     print('task statistics:')
-    print(fmt_str.format(*results))
+    _print_stats(stats, indent='\t', padding=5)
 
 
-def show_slave_stats(analyzer, no_failed):
-    fmt_str = (
-        '\t\tnr. tasks:    {0:d}\n'
-        '\t\tavg. time (s): {1:.2f}\n'
-        '\t\tmin. time (s): {2:d}\n'
-        '\t\tmax. time (s): {3:d}\n'
-        '\t\ttot. time (s): {4:d}'
-    )
+def show_slave_stats(analyzer: LogAnalyzer, no_failed: bool) -> None:
+    """Summarize the selected tasks on each node."""
     print('slave statistics:')
-    result = analyzer.nr_slaves()
-    print('\ttotal: {0:d}'.format(result[0]))
-    for result in analyzer.slave_stats(no_failed):
-        slave_id = result[0]
-        print("\tslave '{0}':".format(slave_id))
-        print(fmt_str.format(*result[1:]))
+    print(f'\ttotal: {analyzer.nr_slaves()[0]}')
+    for row in analyzer.slave_stats(no_failed):
+        print(f"\tslave '{row[0]}':")
+        _print_stats(row[1:], indent='\t\t', padding=4)
 
-if __name__ == '__main__':
-    arg_parser = ArgumentParser(description='Compute the array ID range')
-    arg_parser.add_argument('--log', nargs='*',
-                            help='log file to compute completed items from')
-    arg_parser.add_argument('--no_failed', action='store_true',
-                            help='exclude failed tasks from analysis')
-    arg_parser.add_argument('--csv', action='store_true',
-                            help='CSV output format')
-    lists = arg_parser.add_mutually_exclusive_group()
+
+def create_parser() -> ArgumentParser:
+    """Define the aload command line."""
+    parser = ArgumentParser(
+        description='Report job array task timings',
+        epilog='Use a separate database for each attempt. A duplicate '
+               'start or end rolls back that log file and exits with 33.',
+    )
+    parser.add_argument('--log', nargs='*', default=[],
+                        help='log files with one attempt per task ID')
+    parser.add_argument('--no_failed', action='store_true',
+                        help='exclude failed tasks from analysis')
+    parser.add_argument('--csv', action='store_true', help='CSV output format')
+    lists = parser.add_mutually_exclusive_group()
     lists.add_argument('--list_tasks', action='store_true',
-                       help='show all task information')
+                       help='list finished tasks by task ID')
     lists.add_argument('--list_slaves', action='store_true',
-                       help='show all slave information')
-    arg_parser.add_argument('--db', help='SQLite3 database file name')
-    arg_parser.add_argument('--conf', help='configuration file')
-    options = arg_parser.parse_args()
-    try:
-        analyzer = LogAnalyzer(options.db)
+                       help='list finished tasks by node and task ID')
+    parser.add_argument('--db', help='SQLite database file name')
+    add_common_options(parser, 'aload')
+    return parser
+
+
+def run(options: Namespace) -> int:
+    """Import the logs and report the requested timing statistics."""
+    if options.conf is not None:
+        Configuration(options.conf)
+    with LogAnalyzer(options.db) as analyzer:
         for log_filename in options.log:
             analyzer.parse(log_filename)
         if options.list_tasks:
@@ -88,11 +94,13 @@ if __name__ == '__main__':
         else:
             show_item_stats(analyzer, options.no_failed)
             show_slave_stats(analyzer, options.no_failed)
-    except IOError as error:
-        msg = '### IOError: {0}'.format(str(error))
-        sys.stderr.write(msg)
-        sys.exit(error.errno)
-    except InvalidLogEntryError as error:
-        msg = '### error: {0}'.format(str(error))
-        sys.stderr.write(msg)
-        sys.exit(error.errno)
+    return 0
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    """Report job array task timings."""
+    return run_cli(create_parser(), run, argv)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

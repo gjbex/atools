@@ -1,28 +1,50 @@
-'''Module with some useful shell related functions'''
+"""Generate shell assignments for literal CSV values."""
 
 import os
+import re
+from collections.abc import Callable, Mapping
+
+from vsc.atools.utils import ArrayToolsError
 
 
-class UnknownShellError(Exception):
-    '''Exception denoting an unknow shell has been specified'''
+class UnknownShellError(ArrayToolsError):
+    """An unsupported shell was requested."""
 
-    def __init__(self, shell):
-        super(UnknownShellError, self).__init__()
-        self._shell = shell
-        self._errno = 2
+    errno = 2
 
-    def __str__(self):
-        return 'unknown shell: {0}'.format(self._shell)
+    def __init__(self, shell: str) -> None:
+        super().__init__(f"unknown shell: {shell}")
 
 
-def create_bash_var_def(var, value):
+class InvalidVariableError(ArrayToolsError):
+    """A CSV column cannot be exported as a shell variable."""
+
+    errno = 2
+
+
+def _validate_variable(var: str, value: str) -> None:
+    if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', var):
+        raise InvalidVariableError(f'invalid shell variable name {var!r}')
+    if not isinstance(value, str) or '\0' in value:
+        raise InvalidVariableError(f'invalid value for {var}')
+
+
+def create_bash_var_def(var: str, value: str) -> str:
     '''given a name and a value, create bash export statement'''
-    return 'export {0}="{1}"'.format(var, value)
+    _validate_variable(var, value)
+    literal = re.sub(r'([\\$`"])', r'\\\1', value)
+    return f'export {var}="{literal}"'
 
 
-def create_csh_var_def(var, value):
+def create_csh_var_def(var: str, value: str) -> str:
     '''given a name and a value, create csh setenv statement'''
-    return 'setenv {0} "{1}"'.format(var, value)
+    _validate_variable(var, value)
+    if not any(char in value for char in '\\$`"!\n'):
+        return f'setenv {var} "{value}"'
+    # C shells expand history even inside single quotes.
+    literal = value.replace("'", "'\\''").replace('!', '\\!')
+    literal = literal.replace('\n', '\\\n')
+    return f"setenv {var} '{literal}'"
 
 
 formatters = {
@@ -33,26 +55,24 @@ formatters = {
 }
 
 
-def get_shells():
-    return list(formatters.keys())
+def get_shells() -> list[str]:
+    """List supported shell names."""
+    return list(formatters)
 
 
-def create_var_defs(row, shell):
-    '''given a dict-like object, row, create shell variable definition
-     statements'''
+def _formatter(shell: str) -> Callable[[str, str], str]:
     try:
-        formatter = formatters[shell]
-    except KeyError:
-        raise UnknownShellError(shell)
-    def_strs = []
-    for variable in row:
-        def_strs.append(formatter(variable, row[variable]))
-    return os.linesep.join(def_strs)
+        return formatters[shell]
+    except KeyError as error:
+        raise UnknownShellError(shell) from error
 
 
-def create_var_def(var, value, shell):
-    '''given a name and a value, create shell definition statement'''
-    try:
-        return formatters[shell](var, value)
-    except KeyError:
-        raise UnknownShellError(shell)
+def create_var_defs(row: Mapping[str, str], shell: str) -> str:
+    """Format the assignments in CSV column order."""
+    formatter = _formatter(shell)
+    return os.linesep.join(formatter(k, v) for k, v in row.items())
+
+
+def create_var_def(var: str, value: str, shell: str) -> str:
+    """Format one assignment for the selected shell."""
+    return _formatter(shell)(var, value)
