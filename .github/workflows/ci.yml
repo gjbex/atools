@@ -56,15 +56,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends make m4 autoconf automake csh tcsh
-      - name: Install and exercise the installed wrappers
+      - name: Build and verify the source distribution
         run: |
-          prefix="$RUNNER_TEMP/atools install"
-          ln -s "$(command -v python)" "$RUNNER_TEMP/test python"
-          PYTHON="$RUNNER_TEMP/test python" ./configure --prefix="$prefix"
-          make install
-          ATOOLS_TEST_PREFIX="$prefix" ./test/run_tests.sh
-          cd "$RUNNER_TEMP"
-          test "$("$prefix/bin/arange" -t 1-3)" = "1-3"
+          PYTHON="$(command -v python)" ./configure
+          make dist
+          python test/check_distribution.py atools-*.tar.gz
 
   quality:
     name: Python checks and coverage

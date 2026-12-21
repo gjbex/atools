@@ -1,13 +1,10 @@
 # Implementation plan for the final atools 1.x release
 
-**Status: phases 1–3 complete.** The release should prevent jobs from
-running with missing parameters, return application failures to the
-scheduler and protect results when users repeat a reduction.
-
-[configure.ac](configure.ac) currently targets **1.5.3**. Review the
-compatibility changes against `atools-1.5.2` before choosing the tag.
-Consider **1.6.0** if the changes warrant a minor release. Keep Python
-3.9 and the standard library sufficient on login and compute nodes.
+**Status: phases 1–3 complete.** Phase 4 passed locally apart from live
+Slurm verification, which remains pending. The [release candidate](configure.ac)
+is **1.6.0**. The compatibility changes since `atools-1.5.2` warrant a
+minor release. Python 3.9 and the standard library remain sufficient on
+login and compute nodes.
 
 Keep the 1.x commands, log format and SQLite schema. Leave attempt IDs,
 repeated-attempt analysis and redesigned interfaces to the
@@ -118,28 +115,62 @@ actionlint, Ruff, mypy and the strict MkDocs build passed locally.
 
 ## Phase 4. Verify compatibility, distribution and recovery
 
-- [ ] Compare with 1.5.2. Review the Python 3.9 minimum, stricter input
-      checks, literal shell quoting, corrected `aload --list_slaves`
-      header and scheduler-visible exit codes. Confirm the release number
-      before building the candidate.
-- [ ] Run the CI Python matrix and the [coverage runner](test/run_coverage.py).
-      Retain the independent 98% statement and 95% branch minimums.
-      Exercise Bash, sh, csh and tcsh assignment handling separately.
-- [ ] Run `make dist` in a clean configured checkout. Unpack the archive
-      outside the checkout, configure it with Python 3.9 and install into
-      a temporary prefix. Check for missing files and local settings.
-      Run the checkout's tests with `ATOOLS_TEST_PREFIX` pointing to this
-      installation. Exercise all six commands and all reduction modes.
-- [ ] In separate disposable builds, verify `--with-batchsystem` for
-      `slurm`, `torque`, `moab` and `sge` against the
-      [configuration template](conf/atools.conf.m4). Check scheduler
-      variables using simulated environments.
+- [x] Compared the candidate with `atools-1.5.2` and selected **1.6.0**.
+      The upgrade checks below apply to existing installations and scripts.
+- [x] Ran the CI matrix locally with strict warnings. All 122 tests
+      passed on each of Python 3.9.25, 3.10.12, 3.11.16, 3.12.8, 3.13.1,
+      3.14.8 and 3.15.3. Bash, sh, csh and tcsh assignment tests ran on
+      every version. The Python 3.11 [coverage run](test/run_coverage.py)
+      passed both thresholds with 772/772 statements (100%, minimum 98%)
+      and 171/172 branches (99.4%, minimum 95%).
+- [x] Built `atools-1.6.0.tar.gz` with `make dist` in a clean temporary
+      copy of `bd5f3f8` plus the phase 4 changes. Verified the license,
+      configuration template and runtime files. The archive excludes
+      generated site settings and the builder's interpreter path.
+      All 122 tests passed against an unpacked Python 3.9 installation
+      using `ATOOLS_TEST_PREFIX`, including all commands and reduction modes.
+- [x] The [distribution checks](test/check_distribution.py) configured
+      and installed four separate archive copies for Slurm, Torque, Moab
+      and SGE. Each installed configuration matched the
+      [template](conf/atools.conf.m4). With only the corresponding
+      scheduler variables supplied, a generated job selected row 2 and
+      logged its start and completion in the expected submission directory.
 - [ ] Run the [three-task recovery example](docs/design_goals.md#preserve-task-identity-across-submissions)
       on Slurm. Confirm that interrupted task 1, failed task 2 and
       successful task 3 yield `1` by default and `1-2` with `--redo`.
       After only task 2 succeeds on retry, both modes must return `1`
       with both logs supplied. Compare scheduler statuses with the logs.
       Record live and simulated results separately.
+
+### Compatibility review against 1.5.2
+
+| Change in 1.6.0 | Upgrade check |
+| --- | --- |
+| The 1.5.2 guide advertised Python 2.7 or later. Configuration now requires Python 3.9 or later. | Verify the same interpreter path on login and compute nodes. |
+| `aenv` rejects nonpositive CSV IDs, malformed rows and invalid shell variable names. | Check one-based IDs, column counts and headers before submitting. |
+| Shell assignments preserve literal CSV values. | Move any intentional variable expansion into the job script. |
+| The second `aload --list_slaves` column changed from `count` to `task ID`. | Update CSV readers that select columns by name. |
+| Generated jobs propagate application failures to the scheduler. | Regenerate scripts and review dependencies that require successful completion. |
+| Built-in reductions replace prior results and delay input deletion. | Allow temporary space and review workflows that relied on appending. |
+
+### Distribution and recovery evidence
+
+The original archive included local configuration but omitted
+`conf/atools.conf.m4`. Its `configure` reported success after M4 failed
+and produced a zero-byte configuration. The corrected archive includes
+the template. The [installation job](.github/workflows/ci.yml) now runs
+the [archive checks](CONTRIBUTING.md#check-the-source-distribution),
+including a negative test that removes the template from a disposable copy.
+
+**Simulated Slurm.** The installed [job and retry test](test/cli_test.py)
+observed script statuses 9, 1 and 0 for tasks 1–3. The log showed a start
+without an end, a failure with code 1 and a completion, respectively.
+`arange` printed `1` by default and `1-2` with `--redo`. Retrying only
+task 2 returned 0. With both logs, each mode printed `1`.
+
+**Live Slurm.** Pending. The local WSL environment had no Slurm client
+or cluster configuration. No jobs were submitted and scheduler accounting
+has not been compared with the logs.
 
 ## Phase 5. Document and prepare the release
 

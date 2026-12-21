@@ -126,6 +126,26 @@ If you change `configure.ac` or a
 before configuring. Review generated changes with `git diff` and leave
 unrelated local settings out of your commit.
 
+## Check the source distribution
+
+The Python 3.9 installation job builds and tests the distribution archive.
+In a clean disposable checkout with Python 3.9 on `PATH`, run
+
+```bash
+PYTHON="$(command -v python3)" ./configure &&
+make dist &&
+python3 test/check_distribution.py atools-*.tar.gz
+```
+
+Pass exactly one locally built archive. The [distribution checks](test/check_distribution.py)
+unpack fresh copies in temporary directories, verify that the template
+and license are included and reject generated site settings. They also
+check that configuration fails without the template. Each supported
+scheduler gets its own installation and a simulated job. The checkout's
+full suite runs against the installed Slurm wrappers. This requires the
+same tools as the installation check above, plus GNU Make, tar and M4.
+Live scheduler accounting requires a separate cluster run.
+
 ## Check documentation changes
 
 Edit the Markdown pages in [docs](docs/) and add new pages to the

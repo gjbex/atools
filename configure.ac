@@ -1,4 +1,4 @@
-AC_INIT([atools], [1.5.3], [geertjan.bex@uhasselt.be])
+AC_INIT([atools], [1.6.0], [geertjan.bex@uhasselt.be])
 AM_INIT_AUTOMAKE([-Wall -Werror foreign tar-pax])
 
 AC_CONFIG_FILES([
@@ -85,14 +85,18 @@ AS_IF([test -n "$PYTHON"], [
         AC_MSG_ERROR([Python 3.9 or later is required. Set PYTHON to its path.])
 ])
 AC_MSG_RESULT([$python_path])
-printf '%s\n' "export PYTHON=$python_path" > conf/atools_python.sh
+printf '%s\n' "export PYTHON=$python_path" > conf/atools_python.sh ||
+    AC_MSG_ERROR([cannot write conf/atools_python.sh])
 
 # create atools.conf
-AC_MSG_NOTICE([Creatign atools.conf...])
+AC_MSG_NOTICE([Creating atools.conf...])
 m4 \
     -DBATCH_SYSTEM=$with_batchsystem \
     -DMODE=$with_reducemode \
     -DSHELL=$with_shell \
-    conf/atools.conf.m4 > conf/atools.conf
+    conf/atools.conf.m4 > conf/atools.conf.tmp &&
+    test -s conf/atools.conf.tmp &&
+    mv -f conf/atools.conf.tmp conf/atools.conf ||
+    AC_MSG_ERROR([cannot generate conf/atools.conf from conf/atools.conf.m4])
 
 AC_OUTPUT
