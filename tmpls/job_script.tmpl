@@ -19,8 +19,9 @@ _atools_finish() {{
     exit "$1"
 }}
 
-# With errexit, a failing command can skip the final status check.
+# Inherit the ERR trap in functions where errexit can skip the final check.
 # Leave explicit exits unfinished and let the parent log subshell failures.
+set -E
 trap 'case $-:$BASH_SUBSHELL in *e*:0) _atools_finish "$?" ;; esac' ERR
 
 {payload}
