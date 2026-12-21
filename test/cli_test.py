@@ -281,6 +281,9 @@ class TestCommands(CommandTestCase):
             ('101', 'true\nbash -c "exit 7"', 7),
             ('102', 'set -e\nbash -c "exit 7"\ntouch unreachable', 7),
             ('103', 'set -e\nfalse || true', 0),
+            ('104', 'set -e\nwork() { bash -c "exit 7"; }\nwork\n'
+             'touch unreachable', 7),
+            ('105', 'set -e\n(bash -c "exit 7")\ntouch unreachable', 7),
         ]:
             with self.subTest(commands=commands):
                 result = self.run_generated_job(

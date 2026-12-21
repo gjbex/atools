@@ -57,7 +57,8 @@ because the new job can return a failure where an older one returned zero.
   `alog` and the scheduler. Check earlier commands explicitly if their
   failure should invalidate the result.
 * With `set -e`, the template uses Bash's `ERR` trap to log a command
-  failure that would terminate the script. Replacing that trap in the
+  failure that would terminate the script. The template enables `set -E`
+  so shell functions inherit the trap. Replacing the trap in the
   application overrides this handling. An explicit `exit` or interruption
   before end logging leaves an unfinished task, eligible for recovery
   with [arange](arange.md).
