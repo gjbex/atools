@@ -2,8 +2,11 @@
 
 The aim is to make the six commands easier to test and maintain while
 keeping existing job scripts working. The five original phases, automated
-checks and coverage plan are complete. Only the [separate proposals](#decisions-for-separate-proposals)
-remain open.
+checks and coverage plan are complete. Track the remaining correctness
+fixes and release checks in the [final 1.x implementation plan](RELEASE_1.x.md).
+The [separate proposals](#decisions-for-separate-proposals) cover future
+design work.
+
 Split a section into smaller changes when the fixes can be reviewed and
 reverted independently. Tick each item as it lands and link the relevant
 pull request beside it.
@@ -292,6 +295,6 @@ missing branch measurements. All 108 tests passed locally on Python
 
 | Topic | Decision and evidence needed |
 | --- | --- |
-| Repeated task attempts | `aload` now rejects [duplicate attempts](test/data/test_multiple_execs.log) with a diagnostic and rolls back that file. Decide whether statistics should count all, successful or latest attempts. Specify how to pair events across submissions and handle existing `--db` files before changing the schema. |
+| Repeated task attempts | Review the [atools 2.0 design proposal and phased plan](RELEASE_2.0.md) for explicit attempt IDs, timing reports and the upgrade path. The current `aload` still rejects [duplicate attempts](test/data/test_multiple_execs.log) and rolls back that file. |
 | Indexed CSV access | Measure aggregate reads when every task scans from the start. Compare indexing costs with the savings on shared storage. Define how to detect stale indexes and preserve CSV record boundaries. |
 | Compact task ranges | After step 3, measure peak memory for large arrays. Consider interval-based operations only if materializing sets remains a bottleneck. Verify intersections, gaps and retry selections against the existing set operations. |
