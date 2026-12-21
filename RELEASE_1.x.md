@@ -1,9 +1,9 @@
 # Implementation plan for the final atools 1.x release
 
-**Status: phases 1–3 complete.** Phase 4 passed locally apart from live
-Slurm verification, which remains pending. The [release candidate](configure.ac)
-is **1.6.0**. The compatibility changes since `atools-1.5.2` warrant a
-minor release. Python 3.9 and the standard library remain sufficient on
+**Status: 1.6.0 prepared locally, publication pending.** Phases 1–3 and
+5 are complete. The live Slurm check in phase 4 remains open.
+The changes since `atools-1.5.2` warrant a [minor release](configure.ac).
+Python 3.9 and the standard library remain sufficient on
 login and compute nodes.
 
 Keep the 1.x commands, log format and SQLite schema. Leave attempt IDs,
@@ -168,21 +168,105 @@ without an end, a failure with code 1 and a completion, respectively.
 `arange` printed `1` by default and `1-2` with `--redo`. Retrying only
 task 2 returned 0. With both logs, each mode printed `1`.
 
-**Live Slurm.** Pending. The local WSL environment had no Slurm client
-or cluster configuration. No jobs were submitted and scheduler accounting
-has not been compared with the logs.
+**Live Slurm.** Pending. The [automated tests](test/verify_slurm_test.py)
+use stand-ins for the scheduler. No live jobs have been submitted.
+
+### Run the live Slurm check
+
+Run [verify_slurm.py](test/verify_slurm.py) with Python 3.9 or later
+on a submission host. The standalone script is included in the
+[source archive](docs/install.md#verify-recovery-on-slurm) and the
+checkout. Load the Slurm-configured 1.6.0 installation on `PATH`
+or pass `--prefix /path/to/atools`. Compute nodes must see the same
+installation, interpreter and working directory. Use a shared directory
+where you can write files. The default is the current directory.
+
+First preview the generated Bash job and both submission commands.
+The preview creates a new evidence directory and submits nothing.
+
+```bash
+python3 test/verify_slurm.py
+```
+
+For the live run, supply any site-specific options such as
+`--account PROJECT` and `--partition PARTITION`. Run the following
+command directly on the submission host and leave it running.
+
+```bash
+python3 test/verify_slurm.py --submit
+```
+
+This submits **four array elements in total**, each requesting one CPU
+and two minutes by default. Two failures are deliberate. Task 1 exits
+with 9 after logging its start to simulate interruption. Task 2 returns
+1 through the generated end logger. Task 3 succeeds. The script checks
+the [Slurm accounting records](https://slurm.schedmd.com/sacct.html)
+for each task, including the exit code and signal, the log events and
+both recovery ranges. Only then does it submit task 2 again and check
+the successful retry with both logs.
+
+The script polls `sacct` every 15 seconds. It requires per-task accounting
+and support for `sacct --array`. Use `--timeout 7200` for up to two hours
+per array including queue time, or `--time HH:MM:SS` to change the task
+walltime. A timeout or interruption leaves submitted jobs alone. Check
+`squeue` and `sacct` for the printed IDs before starting another run.
+
+Only a live run ending in `PASS` with exit status 0 completes the check.
+Keep `report.txt`, `commands.log`, the `sacct-*.txt` snapshots and the
+job logs from the printed evidence directory. Record the tested build,
+cluster, job IDs and result above before ticking the phase 4 item.
 
 ## Phase 5. Document and prepare the release
 
-- [ ] Update the [change log](docs/changes.md), which currently ends at
-      1.4.2. Summarize changes since 1.5.2, compatibility decisions and
-      the remaining one-attempt limitation of `aload`.
-- [ ] Synchronize command help, guides and [examples](examples/).
-      Explain how to regenerate existing job scripts, how to handle
-      failed jobs in scheduler dependencies and how to rerun reductions
-      safely. Build the documentation with `mkdocs build --strict`.
-- [ ] Align the version in Autotools, the archive, release notes and
-      proposed tag. Repeat archive checks if release files change.
-      Record the tested revision, environments and unresolved limitations.
-- [ ] Preserve access to the final 1.x documentation and decide how to
-      maintain a 1.x branch after 2.0 development begins.
+- [x] The [1.6.0 release notes](docs/changes.md) describe the upgrade
+      from 1.5.2 and the one-attempt limit in `aload`. Use a separate
+      database for each attempt and all relevant logs with `arange`.
+- [x] Updated all six help texts, [examples](examples/README.md) and
+      guides for [regeneration](docs/acreate.md#job-failures),
+      [scheduler dependencies](docs/arange.md#dependencies-after-a-failure)
+      and [safe reruns](docs/areduce.md#repeating-a-reduction-safely).
+- [x] Confirmed version **1.6.0** in Autotools, `configure --version`,
+      the release notes and `atools-1.6.0.tar.gz`. The proposed tag is
+      `atools-1.6.0`. Rebuilt and tested the archive after packaging the
+      guides and examples.
+- [x] Bundled the [user guide](docs/index.md), MkDocs configuration and
+      documentation requirements. The archive retains the matching guides
+      even when the online default changes. The maintenance plan is below.
+
+### Candidate verification
+
+Tested `83f37fa` plus the phase 5 working changes under WSL. The archive
+was built with `make dist` from a clean temporary copy. Its SHA-256 was
+`c316c9eb9f2d7f7007e5ea41200f0a2d5891a940952a17844ddb73068b5b630a`.
+This identifies the tested build. Recheck the archive and record a new
+checksum if it is rebuilt for publication.
+
+* Before adding the six verifier tests, all 122 tests passed on each
+  of the seven Python versions in phase 4.
+  The Python 3.11 coverage run measured 772/772 statements and 171/172
+  branches. ShellCheck, Ruff, mypy and `git diff --check` passed.
+* All three [distribution checks](test/check_distribution.py) passed
+  under Python 3.9.25, including 128 tests against the installed commands.
+  The archived verifier matched the checkout byte for byte and generated
+  a preview against the installed Slurm wrappers without submitting jobs.
+  Four simulated scheduler configurations passed. Packaged Slurm and
+  Torque jobs logged both successful work and a forced output failure
+  with matching exit codes. Submission scripts used local stand-ins.
+* Checked the single-column example, the compiled sum example and a
+  regenerated PBS script. Two text reductions produced identical rows
+  with sums 6 and 9. MkDocs 1.5.3 on Python 3.11.16 built all 15 pages
+  with `--strict` from both the checkout and the unpacked distribution.
+
+### Publication and 1.x maintenance
+
+Before tagging, review the live Slurm result and CI for the exact release
+commit. No tag, maintenance branch or published release was created by
+these local checks.
+
+Create `maintenance/1.x` from the final `atools-1.6.0` tag when 2.0 work
+begins. Keep the tag immutable. Limit the branch to critical correctness,
+security and deployment fixes and matching documentation. Backport fixes
+individually with regression tests and rerun the archive checks for each
+patch release. Keep new features and format changes on `development`.
+Use the tagged guides or bundled Markdown for 1.6.0 and the maintenance
+branch for subsequent 1.x corrections.

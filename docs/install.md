@@ -67,3 +67,39 @@ commands, i.e., by adding it to the `PATH` environment variable.
 The wrappers use the interpreter selected at installation. Users can
 choose modules and virtual environments for their applications without
 loading a Python module or activating a virtual environment for `atools`.
+
+## Verify recovery on Slurm
+
+The source archive includes `test/verify_slurm.py`. Run it from the
+unpacked directory on a submission host with Python 3.9 or later.
+`make install` leaves the verifier in the source tree. You can also
+copy this standalone script to the cluster.
+
+Use the prefix you passed to `./configure`. The installation, its Python
+interpreter and the working directory must be accessible from compute
+nodes. Choose a writable shared directory for the evidence. This preview
+assumes a shared home directory and submits no jobs.
+
+```bash
+python3 test/verify_slurm.py --prefix "$HOME/atools" --work-dir "$HOME"
+```
+
+Check the generated `array.sh` and submission commands. For a live run
+you need `sbatch` and access to per-task accounting through `sacct --array`.
+Add site options such as `--account PROJECT` or `--partition PARTITION`
+as needed. Use `--help` for the full list.
+
+```bash
+python3 test/verify_slurm.py --prefix "$HOME/atools" --work-dir "$HOME" --submit
+```
+
+This submits three tasks, then retries task 2 if the first checks pass.
+Each task requests one CPU and two minutes by default. **Two failures
+are intentional.** The verifier compares Slurm exit codes with the task
+logs and checks the ranges from `arange` with and without `--redo`.
+
+Keep the command running until it prints `PASS` or reports a failure.
+Each invocation creates a separate evidence directory containing
+`report.txt` and `commands.log`. The default timeout is 1,800 seconds
+per array, including queue time. A timeout does not cancel jobs. Check
+the recorded job IDs with `squeue` and `sacct` before submitting again.

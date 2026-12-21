@@ -52,6 +52,20 @@ class TestDistribution(unittest.TestCase):
         self.assertIn('atools.conf.m4', result.stderr)
         self.assertFalse((build / 'conf/atools.conf').exists())
 
+    def test_release_documentation(self):
+        build = self.unpack('documentation')
+        version = subprocess.check_output(
+            ['./configure', '--version'], cwd=build, text=True,
+        ).splitlines()[0].split()[-1]
+        self.assertEqual(ARCHIVE.name, f'atools-{version}.tar.gz')
+        self.assertIn(f'## Release {version}\n',
+                      (build / 'docs/changes.md').read_text())
+        for source in [ROOT / 'mkdocs.yml', ROOT / 'requirements.txt',
+                       ROOT / 'examples/README.md', *ROOT.glob('docs/*.md')]:
+            with self.subTest(path=source.name):
+                archived = build / source.relative_to(ROOT)
+                self.assertEqual(archived.read_bytes(), source.read_bytes())
+
     def test_scheduler_installations(self):
         for scheduler, names in SCHEDULERS.items():
             with self.subTest(scheduler=scheduler):
@@ -70,12 +84,55 @@ class TestDistribution(unittest.TestCase):
                 self.assertEqual((prefix / 'conf/atools.conf').read_text(),
                                  expected)
                 self.check_job(prefix, names)
+                if scheduler in ('slurm', 'torque'):
+                    self.check_example(build, prefix, scheduler, names)
                 if scheduler == 'slurm':
+                    self.check_slurm_preview(build, prefix)
                     subprocess.run(
                         [ROOT / 'test/run_tests.sh'], cwd=ROOT,
                         env=dict(os.environ, ATOOLS_TEST_PREFIX=str(prefix),
                                  ATOOLS_STRICT_TESTS='1'), check=True,
                     )
+
+    def check_slurm_preview(self, build, prefix):
+        """Check the archived verifier against installed tools without Slurm."""
+        script = Path('test/verify_slurm.py')
+        self.assertEqual((build / script).read_bytes(),
+                         (ROOT / script).read_bytes())
+        result = subprocess.run(
+            [sys.executable, script, '--prefix', prefix,
+             '--work-dir', self.work],
+            cwd=build, env={'PATH': os.defpath}, capture_output=True,
+            text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('Preview only', result.stdout)
+        evidence, = self.work.glob('atools-slurm-*')
+        self.assertTrue((evidence / 'array.sh').is_file())
+        report = (evidence / 'report.txt').read_text()
+        self.assertIn('--array=1-3', report)
+        self.assertIn('--array=2', report)
+
+    def check_example(self, build, prefix, scheduler, names):
+        """Exercise packaged job scripts without submitting to a scheduler."""
+        work = build / 'examples'
+        script = 'test.slurm' if scheduler == 'slurm' else 'test.pbs'
+        env = dict(zip(names, ('1', '456', 'example', str(work))))
+        env['PATH'] = f'{prefix}/bin:{os.defpath}'
+        subprocess.run(['bash', script], cwd=work, env=env, check=True,
+                       timeout=15)
+        self.assertEqual((work / 'out-1.txt').read_text(), '1.0,2.0,3.0,6\n')
+        log = (work / 'example.log456').read_text()
+        self.assertIn('1 completed by ', log)
+        # A non-writable destination must reach both the log and scheduler.
+        env[names[0]] = '2'
+        (work / 'out-2.txt').mkdir()
+        failed = subprocess.run(['bash', script], cwd=work, env=env,
+                                capture_output=True, timeout=15)
+        self.assertNotEqual(failed.returncode, 0)
+        log = (work / 'example.log456').read_text()
+        self.assertIn('2 failed by ', log)
+        self.assertTrue(log.rstrip().endswith(f': {failed.returncode}'))
 
     def check_job(self, prefix, names):
         """Check row selection and all four scheduler settings end to end."""

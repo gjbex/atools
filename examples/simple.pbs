@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-#PBS -A lpt2_sysadmin
 #PBS -l nodes=1:ppn=1
-#PBS -l walltime=3:00:00
+#PBS -l walltime=00:05:00
 #PBS -j oe
 
-echo $PBS_ARRAYID
+echo "$PBS_ARRAYID"

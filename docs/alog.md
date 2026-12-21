@@ -23,7 +23,7 @@ Again, consider the fragment of the job script:
 ...
 alpha=0.5
 beta=-1.3
-Rscript bootstrap.R $alpha $beta
+Rscript bootstrap.R "$alpha" "$beta"
 ...
 ```
 
@@ -37,20 +37,25 @@ executable line of the job script, i.e.,
 ```bash
 #!/usr/bin/env -S bash -l
 ...
-alog --state start
+alog --state start || exit 1
 alpha=0.5
 beta=-1.3
-Rscript bootstrap.R $alpha $beta
-alog  --state end  --exit $?
+status=0
+Rscript bootstrap.R "$alpha" "$beta" || status=$?
+if ! alog --state end --exit "$status"; then
+    echo "Could not log the task outcome" >&2
+    if [ "$status" -eq 0 ]; then
+        exit 1
+    fi
+fi
+exit "$status"
 ```
 
-Here we assume that the exit status of the last actual job command
-(`Rscript` in this example) is also the exit status of the task.  The
-Linux convention is that exit code 0 signifies success, any value between
-from 1 to 255 indicates a failure.  It is the value passed to the logger
-via the `--exit <status>` option that will be recorded in the log file,
-and that will determine whether a task is considered failed, or
-successfully completed.
+Here `Rscript` determines the outcome. Zero means success. The
+`--exit` argument records that outcome in the log. The final `exit`
+also gives the scheduler the application status. A failed end write
+turns an otherwise successful job into a failure. Check the output
+before retrying a task with no recorded end.
 
 The resulting log file is automatically created, and its name will be
 `<job-name>.log<job-id>` where the job name and job identifier follow

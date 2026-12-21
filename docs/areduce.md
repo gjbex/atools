@@ -64,7 +64,7 @@ at the top, and five lines at the bottom of each individual output file:
 
 ```bash
 $ areduce  -t 1-250  --pattern 'out-{t}.txt'  --out out.txt  \
-           --mode body  --reduce_args '--h 3  -f 5'
+           --mode body  --reduce_args '--h 3  --f 5'
 ```
 
 To handle more interesting cases, you can supply two scripts that
@@ -109,6 +109,14 @@ The built-in `text`, `csv` and `body` modes build a fresh result on every
 run. Repeating the same command with unchanged inputs produces the same
 contents. Earlier versions appended text and body results to existing
 files. Use a separate output name if you need to keep an earlier result.
+
+For example, from the examples directory after tasks 1 and 2 have
+finished successfully, run the following command twice and compare
+the results. Keep the original files until you have checked the output.
+
+```bash
+areduce -t 1-2 --pattern 'out-{t}.txt' --out combined.txt
+```
 
 The built-in scripts write into a private temporary directory beside the
 destination. Allow space for the complete new result alongside the old

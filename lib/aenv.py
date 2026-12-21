@@ -19,7 +19,11 @@ from vsc.shell import InvalidVariableError, create_var_defs, get_shells
 
 def create_parser() -> ArgumentParser:
     """Define the aenv command line."""
-    parser = ArgumentParser(description='Export task parameters from CSV')
+    parser = ArgumentParser(
+        description='Export task parameters from CSV',
+        epilog='Use shell variable names as headers. Values are quoted '
+               'literally. Check the exit status before using the output.',
+    )
     parser.add_argument('--data', required=True, nargs='+', help='CSV files')
     parser.add_argument('--id', type=int, help='one-based data row')
     parser.add_argument('--shell', choices=get_shells(),

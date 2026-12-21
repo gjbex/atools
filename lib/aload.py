@@ -60,7 +60,11 @@ def show_slave_stats(analyzer: LogAnalyzer, no_failed: bool) -> None:
 
 def create_parser() -> ArgumentParser:
     """Define the aload command line."""
-    parser = ArgumentParser(description='Report job array task timings')
+    parser = ArgumentParser(
+        description='Report job array task timings',
+        epilog='Use a separate database for each attempt. A duplicate '
+               'start or end rolls back that log file and exits with 33.',
+    )
     parser.add_argument('--log', nargs='*', default=[],
                         help='log files with one attempt per task ID')
     parser.add_argument('--no_failed', action='store_true',
@@ -68,9 +72,9 @@ def create_parser() -> ArgumentParser:
     parser.add_argument('--csv', action='store_true', help='CSV output format')
     lists = parser.add_mutually_exclusive_group()
     lists.add_argument('--list_tasks', action='store_true',
-                       help='show all task information')
+                       help='list finished tasks by task ID')
     lists.add_argument('--list_slaves', action='store_true',
-                       help='show all slave information')
+                       help='list finished tasks by node and task ID')
     parser.add_argument('--db', help='SQLite database file name')
     add_config_option(parser)
     return parser

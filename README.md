@@ -32,8 +32,10 @@ common tasks with minimal modification of job scripts.
 
 ## Documentation
 
-Full documentation is available on
-[Read the Docs](http://atools.readthedocs.io/en/latest/).
+For atools 1.6.0 use the [bundled guide](docs/index.md),
+[upgrade notes](docs/changes.md) and [examples](examples/README.md).
+The [latest online documentation](https://atools.readthedocs.io/en/latest/)
+can describe a newer version.
 
 
 ## Important note
@@ -58,16 +60,13 @@ that can be change during installation.
 
 ## Installing
 
-After downloading and unpacking, simply run `configure` and `make`.  For
-details, see the [documentation](http://atools.readthedocs.io/en/latest/).
+From the unpacked source archive, follow the [installation guide](docs/install.md).
 
-
-## Planned features
-
-In no particular order...
-
-* Template based job script creation
-* Indexed data files for scaling to very large numbers of tasks.
+```bash
+./configure --prefix="$HOME/atools" && make install
+export PATH="$HOME/atools/bin:$PATH"
+arange -t 1-3
+```
 
 
 ## Contributors

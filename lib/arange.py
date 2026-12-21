@@ -18,7 +18,8 @@ def create_parser() -> ArgumentParser:
     parser.add_argument('-t', help='array ID range to consider')
     parser.add_argument('--log', nargs='*', help='logs from prior submissions')
     parser.add_argument('--redo', action='store_true',
-                        help='include failed tasks')
+                        help='retry failures unless a supplied log records '
+                             'success for the same task')
     parser.add_argument('--summary', action='store_true',
                         help='summarize the supplied logs')
     parser.add_argument('--list_failed', action='store_true',

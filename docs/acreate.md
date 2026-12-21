@@ -35,8 +35,19 @@ of a hard-coded `alog` command to pass the same override.
 
 ## Job failures
 
-Regenerate existing scripts from the original application script to pick
-up these changes. Review custom templates separately.
+Regenerate from the original application script, without any previously
+inserted logging. Write a new file and check it before replacing a
+working job script. Review custom templates separately.
+
+```bash
+acreate --shell bash jobscript.slurm --data data.csv > job-1.6.slurm &&
+    bash -n job-1.6.slurm
+```
+
+Check that the data path is readable from the job's initial working
+directory. Setup runs before any `cd` in the application script.
+Review [scheduler dependencies](arange.md#dependencies-after-a-failure)
+because the new job can return a failure where an older one returned zero.
 
 * With `--data`, the generated script checks that `aenv` succeeded before
   evaluating its shell assignments. A failed export stops the job, even

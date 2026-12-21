@@ -17,7 +17,11 @@ from vsc.atools.utils import EnvVarError
 
 def create_parser() -> ArgumentParser:
     """Define the alog command line."""
-    parser = ArgumentParser(description='Record a task in the job log')
+    parser = ArgumentParser(
+        description='Record a task in the job log',
+        epilog='Save the application status before logging the end. '
+               'Return that status to the scheduler from the job script.',
+    )
     parser.add_argument('--state', choices=['start', 'end'], required=True,
                         help='record the start or end of a task')
     parser.add_argument('--exit', type=int,

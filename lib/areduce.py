@@ -22,8 +22,9 @@ def create_parser() -> ArgumentParser:
     """Define the areduce command line."""
     parser = ArgumentParser(
         description='Combine output from multiple tasks',
-        epilog='Built-in modes replace the output after success. Custom '
-               'scripts write directly to --out. Inputs must not overlap it.',
+        epilog='Built-in modes need space for a new result beside the old '
+               'one and replace it after success. Custom scripts write '
+               'directly to --out. Inputs must not overlap it.',
     )
     parser.add_argument('-t', required=True, help='array ID range')
     parser.add_argument('--pattern', required=True,

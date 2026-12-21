@@ -47,15 +47,39 @@ identifiers should be redone when an array job did not complete, or when
 some of its tasks failed.  To get an identifier range of tasks that were
 not completed, use
 ```bash
-$ arange  --data data.csv  --log jobscript.slurm.log10493`
+$ arange  --data data.csv  --log jobscript.slurm.log10493
 ```
 or, when not using `aenv`
 ```bash
-$ arange  -t 1-250  --log jobscript.slurm.log10493`
+$ arange  -t 1-250  --log jobscript.slurm.log10493
 ```
 
 If you want to include the tasks that failed, for instance when a bug that
 caused this was fixed, simply add the `--redo` flag when invoking `arange`.
+
+### Dependencies after a failure
+
+On [Slurm](https://slurm.schedmd.com/job_array.html),
+`afterok:10493` requires every task in array 10493 to succeed.
+Use `afterany:10493` only for work that can handle failures, such as a
+log review. A successful retry in a new array does not repair the
+[failed dependency](https://slurm.schedmd.com/sbatch.html#OPT_dependency)
+on the original array.
+
+After the original array stops, fix the cause of failure. Keep the
+original CSV and task IDs. Submit a retry only if work remains.
+
+```bash
+ids=$(arange --data data.csv --log jobscript.slurm.log10493 --redo) || exit 1
+if [ -n "$ids" ]; then
+    sbatch --array="$ids" jobscript.slurm
+fi
+```
+
+After the retry stops, run `arange --redo` with **both** log files.
+Check for a successful command, an empty range and valid results before
+resubmitting downstream work. Check for an existing pending job first
+to avoid duplicate processing.
 
 `arange` needs no scheduler configuration. If you supply `--conf`, it
 checks that the file is readable and contains a `[global]` section.

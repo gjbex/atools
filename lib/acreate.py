@@ -17,7 +17,8 @@ def create_parser() -> ArgumentParser:
     parser = ArgumentParser(
         description='Add atools support to a job script',
         epilog='The bundled Bash template stops on setup errors and '
-               'preserves a failing application exit status.',
+               'preserves a failing application exit status. Regenerate '
+               'from the original job script after upgrading.',
     )
     parser.add_argument('--data', nargs='*', help='CSV files to use')
     parser.add_argument('--shell', choices=get_shells(),

@@ -1,5 +1,8 @@
 # Welcome to the atools (Job Array Tools) documentation
 
+This guide covers **atools 1.6.0**. Read the [upgrade notes](changes.md)
+before regenerating existing jobs or repeating a reduction.
+
 `atools` has been designed to conveniently deal with job arrays, a feature
 supported by many queue systems and schedulers.  A job array consists of
 a (potentially large) number of individual tasks that can be run in
