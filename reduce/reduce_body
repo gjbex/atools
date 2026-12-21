@@ -33,4 +33,4 @@ shift
 IN_FILE=$1
 shift
 
-${PYTHON} ${DIR}/reduce_body.py "$@" < ${IN_FILE} >> ${OUT_FILE}
+"${PYTHON}" "${DIR}/reduce_body.py" "$@" < "${IN_FILE}" >> "${OUT_FILE}"

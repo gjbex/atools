@@ -1,8 +1,8 @@
 # Implementation plan for the final atools 1.x release
 
-**Status: phase 1 complete.** The release should prevent jobs from running with
-missing parameters, return application failures to the scheduler and
-protect scientific results when users repeat a reduction.
+**Status: phases 1 and 2 complete.** The release should prevent jobs from
+running with missing parameters, return application failures to the
+scheduler and protect results when users repeat a reduction.
 
 [configure.ac](configure.ac) currently targets **1.5.3**. Review the
 compatibility changes against `atools-1.5.2` before choosing the tag.
@@ -60,27 +60,34 @@ MkDocs build passed. Live Slurm verification remains in phase 4.
 
 ## Phase 2. Protect reduction inputs and outputs
 
-**Release blocker.** Repeating a text or body reduction currently appends
-the same data again. Both initializers use `touch`, which leaves existing
-contents intact. Fix overlapping paths before introducing truncation.
+**Resolved.** Against `64f6e3d`, the [CLI tests](test/cli_test.py)
+reproduced duplicate text and body output, initialization despite
+overlapping paths, partial writes and premature deletion of inputs.
 
-- [ ] In [areduce](lib/areduce.py), validate the full input selection
-      before initialization or deletion. Reject output aliases of any
-      input, including a later task, a symbolic link or a hard link.
-      Leave all files unchanged on validation failure.
-- [ ] Make [text](reduce/empty_text) and [body](reduce/empty_body)
-      reductions start with empty output. Verify that two runs on the
-      same inputs produce byte-identical results in all three modes.
-      Check CSV headers and body header and footer removal explicitly.
-- [ ] Test a failure after at least one successful reduction, with and
-      without `--rm_orig`. Avoid losing the only copy of earlier results
-      on retry. For built-in modes, evaluate writing beside the destination,
-      replacing it after success and deferring deletion until publication.
-      Check temporary storage costs and cleanup on failure.
-- [ ] Preserve the output path contract of custom scripts. Document
-      which protections depend on the scripts themselves. Retest missing
-      inputs, failed initialization and failed reducers with disposable
-      files and a pre-existing output.
+- [x] [areduce](lib/areduce.py) checks the full selection before running
+      scripts. It rejects direct, symbolic and hard link aliases, including
+      later tasks and missing paths that would become inputs on retry.
+- [x] [Text](reduce/empty_text) and [body](reduce/empty_body) initializers
+      truncate their output. Two runs produced byte-identical results in
+      every built-in mode, with one CSV header and the requested body lines.
+- [x] Built-in modes publish a temporary result by renaming it beside
+      the destination. Tests confirmed cleanup after a partial second
+      write and [failed replacement](test/command_test.py). Retrying
+      worked with and without `--rm_orig`. A separate storage check
+      observed a 2 MiB staged result alongside the 1 MiB prior output
+      and both inputs. Replacement preserved the output symlink.
+- [x] Custom scripts receive the original output argument. Input deletion
+      waits for complete success in all modes. Tests covered missing files,
+      failed initialization and a later custom failure. The
+      [guide](docs/areduce.md#repeating-a-reduction-safely) explains partial
+      custom output, space requirements and deletion failures.
+
+All 119 tests passed on Python 3.9.25, 3.11.16 and 3.14.8 and against a
+temporary Python 3.9.25 installation with simulated scheduler variables.
+The [coverage runner](test/run_coverage.py) now includes the body reducer
+and measured 772 of 772 statements and 171 of 172 branches. The untested
+branch skips the body reducer's main block on import. Ruff, mypy and
+the strict MkDocs build passed.
 
 ## Phase 3. Harden wrappers and reduction scripts
 

@@ -100,12 +100,45 @@ class TestEntryPoints(unittest.TestCase):
                               '--data', str(self.data)])
         self.assertEqual(code, 0)
         self.assertEqual(output.getvalue(), 'export x="1"\nexport y="2"\n')
-        with patch('areduce.subprocess.check_call') as invoke:
+
+        def write_result(command):
+            Path(command[1]).touch()
+
+        with patch('areduce.subprocess.check_call',
+                   side_effect=write_result) as invoke:
             code = areduce.main([*conf, '--mode', 'text', '-t', '1',
-                                 '--pattern', str(self.data), '--out', 'out'])
+                                 '--pattern', str(self.data),
+                                 '--out', str(self.work / 'out')])
         self.assertEqual(code, 0)
         scripts = [Path(c.args[0][0]).name for c in invoke.call_args_list]
         self.assertEqual(scripts, ['empty_text', 'reduce_text'])
+
+    def test_builtin_output_failure_keeps_previous_result_and_inputs(self):
+        destination = self.work / 'result'
+        destination.write_text('old result\n')
+        contents = self.data.read_bytes()
+        before = set(self.work.iterdir())
+        args = ['--conf', str(self.config), '--mode', 'text', '-t', '1',
+                '--pattern', str(self.data), '--out', str(destination),
+                '--rm_orig']
+
+        def fail_replace(staged, target):
+            self.assertEqual(target, destination)
+            self.assertEqual(staged.parent.parent, destination.parent)
+            self.assertEqual(staged.read_bytes(), contents)
+            raise OSError('cannot publish result')
+
+        for operation, message in [
+            (patch('areduce.os.access', return_value=False), 'not writable'),
+            (patch.object(Path, 'replace', fail_replace), 'cannot publish'),
+        ]:
+            with self.subTest(message=message), operation, \
+                    redirect_stderr(StringIO()) as errors:
+                self.assertEqual(areduce.main(args), 1)
+                self.assertIn(message, errors.getvalue())
+                self.assertEqual(destination.read_text(), 'old result\n')
+                self.assertEqual(self.data.read_bytes(), contents)
+                self.assertEqual(set(self.work.iterdir()), before)
 
     def test_standalone_commands(self):
         self.config.write_text('[global]\nshell = bash\n')

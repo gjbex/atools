@@ -471,6 +471,105 @@ class TestCommands(CommandTestCase):
         self.assertEqual((self.work / 'out-1').read_text(), 'first\n')
         self.assertEqual((self.work / 'out-3').read_text(), 'third\n')
 
+    def test_builtin_reductions_replace_previous_results(self):
+        output = self.work / 'combined'
+        for task in (1, 2):
+            (self.work / f'part {task}').write_text(f'header\n{task}\nend\n')
+        for mode, extra, expected in [
+            ('text', [], b'header\n1\nend\nheader\n2\nend\n'),
+            ('csv', [], b'header\n1\nend\n2\nend\n'),
+            ('body', ['--reduce_args', '--h 1 --f 1'], b'1\n2\n'),
+        ]:
+            with self.subTest(mode=mode):
+                output.write_text('old result\n')
+                output.chmod(0o640)
+                for _ in range(2):
+                    self.output('areduce', '-t', '1-2', '--pattern', 'part {t}',
+                                '--mode', mode, '--out', 'combined', *extra)
+                    self.assertEqual(output.read_bytes(), expected)
+                    self.assertEqual(output.stat().st_mode & 0o777, 0o640)
+
+    def test_reject_output_alias_before_any_script_runs(self):
+        first = self.work / 'part-1'
+        last = self.work / 'part-2'
+        first.write_text('first\n')
+        last.write_text('last\n')
+        (self.work / 'link').symlink_to(last)
+        os.link(last, self.work / 'hardlink')
+        init = self.work / 'init'
+        init.write_text('#!/bin/sh\ntouch invoked\nexit 17\n')
+        init.chmod(0o700)
+        for output in ('part-1', './part-2', 'link', 'hardlink', 'part-3'):
+            with self.subTest(output=output):
+                result = self.invoke('areduce', '-t', '1-3', '--rm_orig',
+                                     '--pattern', 'part-{t}', '--out', output,
+                                     '--empty', './init', '--reduce', 'true')
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn('overlaps input', result.stderr)
+                self.assertEqual(result.stdout, '')
+                self.assertFalse((self.work / 'invoked').exists())
+                self.assertEqual(first.read_text(), 'first\n')
+                self.assertEqual(last.read_text(), 'last\n')
+
+    def test_builtin_failure_preserves_inputs_and_output_for_retry(self):
+        # Fail the text reducer on the second file after a partial write.
+        cat = self.work / 'cat'
+        cat.write_text('#!/bin/sh\ncase "$*" in *part-2) echo partial; '
+                       'exit 19;; esac\nexec /bin/cat "$@"\n')
+        cat.chmod(0o700)
+        output = self.work / 'combined'
+        first = self.work / 'part-1'
+        second = self.work / 'part-2'
+        for flags in ([], ['--rm_orig']):
+            with self.subTest(flags=flags):
+                output.write_text('previous\n')
+                first.write_text('first\n')
+                second.write_text('second\n')
+                before = set(self.work.iterdir())
+                args = ('-t', '1-2', '--pattern', 'part-{t}', '--out',
+                        'combined', *flags)
+                self.env['PATH'] = f'{self.work}:{os.defpath}'
+                result = self.invoke('areduce', *args)
+                self.assertEqual(result.returncode, 19, result.stderr)
+                self.assertEqual(output.read_text(), 'previous\n')
+                self.assertEqual(set(self.work.iterdir()), before)
+                self.assertEqual(first.read_text(), 'first\n')
+                self.assertEqual(second.read_text(), 'second\n')
+                self.env['PATH'] = os.defpath
+                self.output('areduce', *args)
+                self.assertEqual(output.read_text(), 'first\nsecond\n')
+                for path in (first, second):
+                    self.assertEqual(path.exists(), not flags)
+
+    def test_custom_failure_preserves_paths_and_inputs(self):
+        output = self.work / 'combined'
+        output.write_text('previous\n')
+        for task in (1, 2):
+            (self.work / f'part-{task}').write_text(f'{task}\n')
+        script = self.work / 'collect'
+        script.write_text(
+            '#!/bin/sh\n[ "$1" = ./combined ] || exit 23\n'
+            '[ "$2" != part-2 ] || exit 19\ncat "$2" >> "$1"\n'
+        )
+        script.chmod(0o700)
+        result = self.invoke('areduce', '-t', '1-2', '--pattern', 'part-{t}',
+                             '--out', './combined', '--rm_orig',
+                             '--empty', 'true', '--reduce', './collect')
+        self.assertEqual(result.returncode, 19, result.stderr)
+        self.assertEqual(output.read_text(), 'previous\n1\n')
+        for task in (1, 2):
+            self.assertEqual((self.work / f'part-{task}').read_text(),
+                             f'{task}\n')
+
+    def test_builtin_rejects_directory_output(self):
+        source = self.work / 'part-1'
+        source.write_text('keep\n')
+        result = self.invoke('areduce', '-t', '1', '--pattern', 'part-{t}',
+                             '--out', '.', '--rm_orig')
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('not a regular output file', result.stderr)
+        self.assertEqual(source.read_text(), 'keep\n')
+
     def test_invalid_reduction_options_preserve_files(self):
         source = self.work / 'out-1'
         output = self.work / 'combined'
@@ -523,15 +622,17 @@ class TestCommands(CommandTestCase):
         initializer = self.work / 'init'
         initializer.write_text('#!/bin/sh\nexit 17\n')
         initializer.chmod(0o700)
-        # If the reducer runs, touch will create the combined file.
+        output = self.work / 'combined'
+        output.write_text('previous\n')
+        # An erroneous cp invocation would overwrite the first input.
         result = self.invoke('areduce', '-t', '1-2', '--pattern', 'out-{t}',
                              '--out', 'combined', '--rm_orig',
-                             '--empty', './init', '--reduce', 'touch')
+                             '--empty', './init', '--reduce', 'cp')
         self.assertEqual(result.returncode, 17, result.stderr)
         self.assertEqual(result.stdout, '')
         self.assertIn('Subprocess error', result.stderr)
         self.assertNotIn('Traceback', result.stderr)
-        self.assertFalse((self.work / 'combined').exists())
+        self.assertEqual(output.read_text(), 'previous\n')
         self.assertEqual(first.read_text(), 'first\n')
         self.assertEqual(second.read_text(), 'second\n')
 

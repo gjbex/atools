@@ -97,9 +97,43 @@ Use `--quiet` to suppress individual warnings. If all inputs are missing,
 `areduce` reports an error, exits with status 1 and leaves the output
 untouched.
 
-With `--rm_orig`, `areduce` removes each input immediately after the reducer
-succeeds for that file. Missing inputs are skipped. If the reducer fails,
-the failed input is retained, but earlier removals cannot be undone.
+## Repeating a reduction safely
+
+Choose an output path outside the selected input names. Before running
+any script, `areduce` checks the entire task range for overlap, including
+symbolic links, hard links and a missing input whose name would become
+the output. Run the reduction after tasks have stopped writing and keep
+the files and links stable while it runs.
+
+The built-in `text`, `csv` and `body` modes build a fresh result on every
+run. Repeating the same command with unchanged inputs produces the same
+contents. Earlier versions appended text and body results to existing
+files. Use a separate output name if you need to keep an earlier result.
+
+The built-in scripts write into a private temporary directory beside the
+destination. Allow space for the complete new result alongside the old
+one and the original inputs. The destination directory must be writable.
+After all scripts succeed, `areduce` replaces the destination in one
+rename. It follows an output symlink to its target. Replacement preserves
+ordinary permission bits, but creates a new file, so ownership and ACLs
+can change and other hard links still refer to the old file.
+
+If initialization, reduction or replacement fails, the previous result
+and inputs remain available for retry. Normal error handling removes
+the temporary directory. A forced termination can leave an `.areduce-*`
+directory behind.
+
+Custom scripts passed with `--empty` and `--reduce` or selected through
+custom configuration receive the original `--out` argument directly.
+They control overwriting, appending and handling partial results. Inspect
+their output before retrying. `areduce` cannot undo changes they make.
+
+With `--rm_orig`, `areduce` waits until the whole reduction succeeds
+before deleting any inputs, including when using custom scripts.
+Missing inputs are skipped. Deletion is a separate step. If it fails
+partway through, keep the complete result and check which inputs remain.
+Repeating the reduction using only those files could replace the complete
+result with a partial one.
 
 You can use your own configuration file rather than `atools` by supplying
 it using the `--conf <conf-file>` option.

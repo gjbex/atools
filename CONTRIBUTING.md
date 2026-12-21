@@ -59,6 +59,8 @@ ATOOLS_STRICT_TESTS=1 python test/run_coverage.py
 
 The [coverage runner](test/run_coverage.py) combines data from the test
 process and commands launched from temporary copies of the source tree.
+It maps both the Python commands in `lib/` and the body reducer in
+`reduce/` back to the checkout before generating reports.
 It ignores `ATOOLS_TEST_PREFIX`. The command that checks whether `arange`
 works without SQLite runs without instrumentation because coverage.py
 imports SQLite. Ordinary unit tests do not require coverage.py.

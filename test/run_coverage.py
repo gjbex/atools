@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 
 ROOT = Path(__file__).resolve().parents[1]
 LIB = ROOT / 'lib'
+REDUCE = ROOT / 'reduce'
 REPORT = ROOT / 'htmlcov'
 MIN_STATEMENTS = 98
 MIN_BRANCHES = 95
@@ -28,7 +29,7 @@ def collect(work: Path) -> 'Coverage':
         sys.executable, '-m', 'coverage', 'run', '--branch', '--parallel-mode',
         f'--data-file={data}',
     ]
-    # Each Bash wrapper passes its own copy of lib/command.py as argument 1.
+    # Wrappers pass their copy of lib/command.py or reduce/reduce_body.py.
     launcher = work / 'python-coverage'
     launcher.write_text(
         '#!/bin/sh\n'
@@ -40,15 +41,19 @@ def collect(work: Path) -> 'Coverage':
     env.update(PYTHONPATH=str(LIB), TMPDIR=str(work),
                ATOOLS_COVERAGE_PYTHON=str(launcher))
     subprocess.run(
-        [*command, f'--source={LIB}', '-m', 'unittest', 'discover',
+        [*command, f'--source={LIB},{REDUCE}', '-m', 'unittest', 'discover',
          '-p', '*_test.py'],
         cwd=ROOT / 'test', env=env, check=True,
     )
     if len(list(work.glob('.coverage.*'))) < 2:
         raise RuntimeError('No command subprocess coverage collected')
 
-    coverage = Coverage(data_file=str(data), branch=True, source=[str(LIB)])
-    coverage.set_option('paths', {'lib': [str(LIB), str(work / '*' / 'lib')]})
+    coverage = Coverage(data_file=str(data), branch=True,
+                        source=[str(LIB), str(REDUCE)])
+    coverage.set_option('paths', {
+        path.name: [str(path), str(work / '*' / path.name)]
+        for path in (LIB, REDUCE)
+    })
     coverage.combine(strict=True)
     return coverage
 
